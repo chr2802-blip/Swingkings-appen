@@ -74,6 +74,11 @@ describe("sendFeedback", () => {
     const boss = await makeUser({ name: "Boss", role: "SUPER_ADMIN" });
     await joinTeam(boss.id, other.id);
     await joinTeam(boss.id, team.id);
+    // Joined a day apart: two rows made in the same millisecond would tie.
+    await prisma.teamMember.update({
+      where: { userId_teamId: { userId: boss.id, teamId: other.id } },
+      data: { createdAt: new Date(Date.now() - 86_400_000) },
+    });
     await signIn(anna);
     await sendFeedback(undefined, report());
     const feedback = await prisma.feedback.findFirstOrThrow();
