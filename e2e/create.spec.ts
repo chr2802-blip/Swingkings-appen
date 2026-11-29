@@ -188,7 +188,7 @@ test("the + stays above its drawer while the drawer slides away, and goes under 
   await expect(page.getByRole("dialog", { name: "Giv bøde" })).toBeVisible();
 });
 
-test("at the end of a page the bars come back, and a window changing height moves nothing", async ({ page, loginAs }) => {
+test("at the end of a page the bars stay away, and a window changing height moves nothing", async ({ page, loginAs }) => {
   const { team, anna } = await squad();
   await db.match.createMany({
     data: Array.from({ length: 30 }, (_, i) => ({
@@ -203,6 +203,7 @@ test("at the end of a page the bars come back, and a window changing height move
   const html = page.locator("html");
   await expect(page.getByRole("button", { name: "Ny aktivitet" })).toBeVisible();
   const end = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  const frame = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
   // Well down the page, short of the end: gone.
   await page.evaluate((y) => window.scrollTo(0, y), (await end()) - 300);
@@ -215,12 +216,17 @@ test("at the end of a page the bars come back, and a window changing height move
   await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(height + 400);
   await expect(html).toHaveAttribute("data-bars", "hidden");
 
-  // Scrolled down to the end: nothing left to read, so the menu is there. (The taller
-  // window already stands at the end, so go up a little first, as a finger would.)
+  // Scrolled down to the end: still gone. (Up a little first, as a finger would.)
   await page.evaluate(() => window.scrollBy(0, -150));
-  // Two frames, so the step up is read before the step down: a finger takes longer than that.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await frame();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await frame();
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(await end());
+  await frame();
+  await expect(html).toHaveAttribute("data-bars", "hidden");
+
+  // Back up from the end: they come in.
+  await page.evaluate(() => window.scrollBy(0, -120));
   await expect(html).not.toHaveAttribute("data-bars");
   await expect(page.getByRole("navigation").last().getByRole("link", { name: "Profil" })).toBeInViewport({ ratio: 1 });
 });
