@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/fixtures";
 import { choose } from "./helpers/select";
 import { db, squad } from "./helpers/database";
+import { openCreate } from "./helpers/create";
 
 test("the front door sends the signed-in to the overview and everyone else to login", async ({
   page,
@@ -196,7 +197,7 @@ test("browser back closes the dialog and stays on the page behind it", async ({
   await expect(page).toHaveURL(/\/aktiviteter$/);
   const before = await historyIndex(page);
 
-  await page.getByRole("button", { name: "Ny aktivitet" }).click();
+  await openCreate(page, "Ny aktivitet");
   const dialog = page.getByRole("dialog", { name: "Ny aktivitet" });
   await expect(dialog).toBeVisible();
   await expect.poll(() => historyIndex(page)).toBe(before + 1);
@@ -208,7 +209,7 @@ test("browser back closes the dialog and stays on the page behind it", async ({
   expect(await page.evaluate(() => history.scrollRestoration)).toBe("auto");
 
   // Closed by its own button, the dialog takes its history step with it: one back leaves the page.
-  await page.getByRole("button", { name: "Ny aktivitet" }).click();
+  await openCreate(page, "Ny aktivitet");
   await expect.poll(() => historyIndex(page)).toBe(before + 1);
   await dialog.getByRole("button", { name: "Annuller" }).click();
   await expect(dialog).toBeHidden();
@@ -265,7 +266,7 @@ test("a form that moves on to a new page leaves the browser's history alone", as
   await loginAs(anna);
   await page.goto("/aktiviteter");
   const before = await historyIndex(page);
-  await page.getByRole("button", { name: "Ny aktivitet" }).click();
+  await openCreate(page, "Ny aktivitet");
   const dialog = page.getByRole("dialog", { name: "Ny aktivitet" });
   await dialog.getByLabel("Navn").fill("Afslutningsfest");
   await dialog.getByLabel("Starter").fill("2031-06-01T18:00");

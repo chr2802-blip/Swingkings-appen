@@ -1,5 +1,6 @@
 import { test, expect } from "./helpers/fixtures";
 import { db, squad } from "./helpers/database";
+import { openCreate } from "./helpers/create";
 
 test("each tab's + makes that tab's things: a post at home, a choice in the fine box, an activity; chat has none", async ({
   page,
@@ -9,7 +10,7 @@ test("each tab's + makes that tab's things: a post at home, a choice in the fine
   await loginAs(anna);
 
   await page.goto("/oversigt");
-  await page.getByRole("button", { name: "Nyt opslag" }).click();
+  await openCreate(page, "Nyt opslag");
   await expect(page.getByRole("dialog", { name: "Del med holdet" })).toBeVisible();
 
   await page.goto("/boder");
@@ -22,7 +23,7 @@ test("each tab's + makes that tab's things: a post at home, a choice in the fine
   await expect(page.getByRole("dialog", { name: "Meld en udfordring" })).toBeVisible();
 
   await page.goto("/aktiviteter");
-  await page.getByRole("button", { name: "Ny aktivitet" }).click();
+  await openCreate(page, "Ny aktivitet");
   await expect(page.getByRole("dialog", { name: "Ny aktivitet" })).toBeVisible();
 
   // The message box is chat's way to make something; a + would sit on top of it.
@@ -37,7 +38,7 @@ test("each tab's + makes that tab's things: a post at home, a choice in the fine
 
   // Where the page has its own "+", the greyed-out one gives way to it.
   await page.goto("/aktiviteter");
-  await expect(page.getByRole("button", { name: "Ny aktivitet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Opret", exact: true })).toBeVisible();
   await expect(idle).toBeHidden();
 });
 
@@ -55,7 +56,7 @@ test("the + sits in the middle of the tab bar, and slides to the right corner wh
   await loginAs(anna);
   await page.goto("/aktiviteter");
 
-  const plus = page.getByRole("button", { name: "Ny aktivitet" });
+  const plus = page.getByRole("button", { name: "Opret", exact: true });
   const { width, height } = page.viewportSize()!;
   const box = async () => (await plus.boundingBox())!;
   const centre = async () => Math.round((await box()).x + (await box()).width / 2);
@@ -72,7 +73,7 @@ test("the + sits in the middle of the tab bar, and slides to the right corner wh
   await expect.poll(rightEdge).toBe(width - 16);
   await expect(plus).toBeInViewport({ ratio: 1 });
   await expect.poll(bottomEdge).toBeGreaterThan(height - 100);
-  await plus.click();
+  await openCreate(page, "Ny aktivitet");
   await expect(page.getByRole("dialog", { name: "Ny aktivitet" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Annuller" }).click();
 
@@ -95,7 +96,7 @@ test("the bars follow the scroll and settle whichever way is nearer", async ({ p
   await page.goto("/aktiviteter");
   const html = page.locator("html");
   // The + is drawn once the page has hydrated, after the scroll listener is in place.
-  await expect(page.getByRole("button", { name: "Ny aktivitet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Opret", exact: true })).toBeVisible();
 
   await page.evaluate(() => window.scrollTo(0, 600));
   await expect(html).toHaveAttribute("data-bars", "hidden");
@@ -201,7 +202,7 @@ test("at the end of a page the bars come back, and a window changing height move
   await loginAs(anna);
   await page.goto("/aktiviteter");
   const html = page.locator("html");
-  await expect(page.getByRole("button", { name: "Ny aktivitet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Opret", exact: true })).toBeVisible();
   const end = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
   // Well down the page, short of the end: gone.

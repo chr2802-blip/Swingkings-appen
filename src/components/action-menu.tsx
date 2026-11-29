@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { EXIT_MS, Modal, ModalBody } from "@/components/modal";
 import { Button, type Variant } from "@/components/ui";
-import { CreateFab, useCreateFab } from "@/components/create-button";
 
 type MenuSlot = { slot: HTMLElement | null; close: () => void };
 
@@ -118,8 +117,6 @@ export function MenuTrigger({
   children: React.ReactNode;
 }) {
   const menu = useMenuSlot();
-  const fab = useCreateFab();
-  if (!menu && fab) return <CreateFab label={textOf(children)} onClick={onClick} />;
   if (!menu) {
     return (
       <Button type="button" variant={variant} className={className} onClick={onClick}>
@@ -148,13 +145,6 @@ export function MenuTrigger({
     </li>,
     menu.slot,
   );
-}
-
-/** A trigger's words, for the "+" button's name. */
-function textOf(node: React.ReactNode): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join("");
-  return "Opret";
 }
 
 /**

@@ -32,6 +32,7 @@ export type Notice = {
   matchId?: string | null;
   challengeId?: string | null;
   fineId?: string | null;
+  feedbackId?: string | null;
 };
 
 export type Recorded = { id: string; userId: string; notice: Notice; push: boolean };
@@ -64,7 +65,7 @@ export async function recordNotifications(
   if (rows.length === 0) return [];
 
   const created = await db.notification.createManyAndReturn({
-    data: rows.map(({ userId, category, title, body, url, taskId, postId, matchId, challengeId, fineId }) => ({
+    data: rows.map(({ userId, category, title, body, url, taskId, postId, matchId, challengeId, fineId, feedbackId }) => ({
       teamId,
       userId,
       category,
@@ -76,6 +77,7 @@ export async function recordNotifications(
       matchId,
       challengeId,
       fineId,
+      feedbackId,
     })),
     select: { id: true, userId: true },
   });

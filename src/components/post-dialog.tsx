@@ -21,7 +21,9 @@ export function PostDialog({ members }: { members: Member[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <MenuTrigger onClick={() => setOpen(true)}>Nyt opslag</MenuTrigger>
+      <MenuTrigger icon="📸" onClick={() => setOpen(true)}>
+        Nyt opslag
+      </MenuTrigger>
       <Modal open={open} onClose={() => setOpen(false)} title="Del med holdet">
         {open && (
           <DialogForm action={createPost} submitLabel="Del" onDone={() => setOpen(false)} onCancel={() => setOpen(false)}>

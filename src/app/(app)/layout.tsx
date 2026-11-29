@@ -18,6 +18,8 @@ import { unseenCount } from "@/lib/notifications";
 import { VisitingBanner } from "@/components/visiting-banner";
 import { FreshPulse } from "@/components/fresh";
 import { PushKeeper } from "@/components/push-keeper";
+import { FeedbackCreate } from "@/components/create-button";
+import { ErrorCatcher } from "@/components/feedback-dialog";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -77,6 +79,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* What a press just made pulses wherever it is listed: the fine box, an activity, a player. */}
       <FreshPulse />
       <PushKeeper />
+      {/* The app is in test: every page's "+" ends in "Feedback eller fejl", this one where the page has no "+". */}
+      <FeedbackCreate />
+      <ErrorCatcher />
       {user.teamId && <BottomNav profileHref={profileHref} />}
     </div>
   );
