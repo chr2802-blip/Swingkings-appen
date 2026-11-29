@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./helpers/fixtures";
 import { db, squad } from "./helpers/database";
+import { openCreate } from "./helpers/create";
 
 /**
  * A finger on the screen: real touch input, so the browser scrolls what it would scroll.
@@ -85,7 +86,7 @@ test("a full-screen sheet is pulled down only by its header, so a form is not lo
   const { anna } = await squad();
   await loginAs(anna);
   await page.goto("/oversigt");
-  await page.getByRole("button", { name: "Nyt opslag" }).click();
+  await openCreate(page, "Nyt opslag");
   const sheet = page.getByRole("dialog", { name: "Del med holdet" });
   const rest = await settled(sheet);
   await sheet.getByRole("textbox").first().fill("Husk bolde");
@@ -107,7 +108,7 @@ test("on a wide screen the centred panel does not move with a finger", async ({ 
   const { anna } = await squad();
   await loginAs(anna);
   await page.goto("/oversigt");
-  await page.getByRole("button", { name: "Nyt opslag" }).click();
+  await openCreate(page, "Nyt opslag");
   const sheet = page.getByRole("dialog", { name: "Del med holdet" });
   await settled(sheet);
   const title = (await sheet.getByRole("heading", { name: "Del med holdet" }).boundingBox())!;

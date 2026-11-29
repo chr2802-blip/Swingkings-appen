@@ -3,7 +3,7 @@ import { allClubs, clubForAdmin, clubPlayers } from "@/lib/clubs";
 import { clubLogos } from "@/lib/club-logos";
 import { ActionButton } from "@/components/action-button";
 import { ActionForm } from "@/components/action-form";
-import { CreateAction } from "@/components/create-button";
+import { CreateMenu } from "@/components/create-button";
 import { NewTeamDialog } from "@/components/admin-dialogs";
 import { ClubCrest, TeamRow } from "@/components/admin-screen";
 import { SwipePages } from "@/components/swipe-pages";
@@ -29,9 +29,9 @@ export async function ClubAdminScreen({ clubId }: { clubId: string }) {
         <ClubCrest name={club.name} src={crests.get(club.name)} />
         <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight break-words">{club.name}</h1>
       </div>
-      <CreateAction>
+      <CreateMenu>
         <NewTeamDialog clubId={club.id} />
-      </CreateAction>
+      </CreateMenu>
       <SwipePages
         label="Klubbens sider"
         pages={[

@@ -33,6 +33,10 @@ export default function PrivacyPage() {
             <li>Det du laver i appen: bøder, udfordringer, opgaver, tilmeldinger, beskeder, opslag, billeder, kommentarer og stemmer.</li>
             <li>Om du har betalt bøder og kontingent i denne sæson.</li>
             <li>Notifikationer til dig, og — hvis du slår dem til — din telefons adresse til push-beskeder.</li>
+            <li>
+              Feedback og fejl, du sender under +: det du skriver, en evt. fejlmeddelelse, siden du stod på og din browser.
+              Kun appens super admin kan se det.
+            </li>
           </ul>
           <p className="mt-2">
             Kun folk på dit hold kan se holdets indhold. Ved en <strong>anonym afstemning</strong> gemmes din stemme uden
@@ -67,7 +71,7 @@ export default function PrivacyPage() {
           <h2 className="mb-1 text-base font-semibold text-slate-900">Dine rettigheder</h2>
           <p>
             Du kan rette dit navn og billede under Profil, og du kan <strong>slette din konto</strong> samme sted. Så
-            slettes din profil, dine beskeder, opslag, kommentarer, billeder, stemmer og de bøder, du har fået. Bøder, du
+            slettes din profil, dine beskeder, opslag, kommentarer, billeder, stemmer, din feedback og de bøder, du har fået. Bøder, du
             har givet andre, bliver stående uden dit navn. Skylder du bøder, skal de betales først.
           </p>
           <p className="mt-2">

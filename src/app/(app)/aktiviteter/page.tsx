@@ -10,7 +10,7 @@ import { ActivityDialog } from "@/components/activity-dialog";
 import { CalendarButton } from "@/components/calendar-button";
 import { calendarPathFor } from "@/lib/calendar-feed";
 import { AutoSync } from "@/components/auto-sync";
-import { CreateAction } from "@/components/create-button";
+import { CreateMenu } from "@/components/create-button";
 import { copyableActivities, templateOptions } from "@/lib/activity-data";
 import { activityName, signupCounts } from "@/lib/activity";
 
@@ -65,9 +65,9 @@ export default async function ActivitiesPage() {
           Hent kampene fra KampKlar ›
         </Link>
       )}
-      <CreateAction>
+      <CreateMenu>
         <ActivityDialog templates={templates} copyable={copyable} />
-      </CreateAction>
+      </CreateMenu>
       {upcoming.length === 0 ? (
         <EmptyState icon="📅">Ingen kommende aktiviteter i kalenderen. Banen hviler.</EmptyState>
       ) : (

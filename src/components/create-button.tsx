@@ -1,27 +1,32 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import { ActionMenu } from "@/components/action-menu";
+import { FeedbackDialog } from "@/components/feedback-dialog";
 
 /**
  * The tab's "+" button. On a phone it sits in the middle of the tab bar and, when the bar
  * slides away on the way down a page, slides to the bottom right corner instead and stays
  * (the CSS is `.app-create` in globals.css); from `md` up it is in that corner all along.
- * Where a page has none, the tab bar shows a greyed-out "+" in its place.
  *
- * `CreateMenu` holds several ways to make something and opens a drawer of them;
- * `CreateAction` holds one dialog and opens it straight away.
+ * Every "+" opens the "Opret" drawer, whose last row is "Feedback eller fejl": a page's
+ * `CreateMenu` holds its own ways to make something above it, and on a page with none
+ * `FeedbackCreate` (in the app layout) draws a "+" with that row alone. The chat has no
+ * "+" (its message box sits there); the tab bar shows a greyed-out one in its place.
  */
 
-const FabLabel = createContext<boolean>(false);
-
-/** Inside a `CreateAction`: the dialog's trigger is the "+" button itself. */
-export function useCreateFab() {
-  return useContext(FabLabel);
-}
-
 const noChange = () => () => {};
+
+/** How many page "+"s are mounted: while one is, the layout's fallback stays away. */
+let pageMenus = 0;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const changed = () => listeners.forEach((listener) => listener());
 
 /**
  * Drawn into <body>: the page sits in an element that animates in, and a transformed
@@ -62,19 +67,44 @@ export function CreateFab({
   );
 }
 
-/**
- * Several things to make: the "+" opens a drawer with a row for each dialog given, and
- * stays above it as its ×.
- */
-export function CreateMenu({ children }: { children: React.ReactNode }) {
+/** The "Opret" drawer: the page's own rows given, and "Feedback eller fejl" last. */
+function OpretMenu({ children }: { children?: React.ReactNode }) {
   return (
     <ActionMenu label="Opret" roomBelow trigger={({ open, above, toggle }) => <CreateFab label="Opret" onClick={toggle} expanded={open} above={above} />}>
       {children}
+      <FeedbackDialog />
     </ActionMenu>
   );
 }
 
-/** One thing to make: the "+" is the dialog's own button, named after it. */
-export function CreateAction({ children }: { children: React.ReactNode }) {
-  return <FabLabel.Provider value={true}>{children}</FabLabel.Provider>;
+/**
+ * A page's "+": a drawer with a row for each dialog given, and "Feedback eller fejl", and it
+ * stays above the drawer as its ×.
+ */
+export function CreateMenu({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    pageMenus += 1;
+    changed();
+    return () => {
+      pageMenus -= 1;
+      changed();
+    };
+  }, []);
+  return <OpretMenu>{children}</OpretMenu>;
+}
+
+/** The chat's message box sits where the "+" would. */
+const NO_CREATE = ["/chat"];
+
+/** The layout's "+" on a page that has none of its own: only "Feedback eller fejl". */
+export function FeedbackCreate() {
+  const pathname = usePathname();
+  // Until the browser has counted, a page's own "+" may be on its way: none is drawn.
+  const pageHasOne = useSyncExternalStore(
+    subscribe,
+    () => pageMenus > 0,
+    () => true,
+  );
+  if (pageHasOne || NO_CREATE.some((path) => pathname === path || pathname.startsWith(path + "/"))) return null;
+  return <OpretMenu />;
 }

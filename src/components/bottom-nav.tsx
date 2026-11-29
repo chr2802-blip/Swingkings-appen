@@ -11,8 +11,8 @@ import { pageMotion } from "@/lib/page-motion";
 type Pill = { x: number; y: number; moved: boolean };
 
 /**
- * The phone's tab bar, with the page's "+" button in the middle (greyed out where there is
- * nothing to make). On a desktop
+ * The phone's tab bar, with the page's "+" button in the middle (greyed out on the chat,
+ * which has none). On a desktop
  * the same destinations are `NavLinks` in the header.
  *
  * A tab lights up the moment it is tapped, not when its page has arrived: the tapped tab
@@ -71,8 +71,8 @@ export function BottomNav({ profileHref }: { profileHref: string }) {
           return (
             <Fragment key={item.href}>
               {/*
-               * The middle, kept for the page's "+" (`CreateFab`). A page with nothing to
-               * make shows the "+" greyed out here, so the bar looks the same on every tab.
+               * The middle, kept for the page's "+" (`CreateFab`). The chat, which has no
+               * "+", shows it greyed out here, so the bar looks the same on every tab.
                * Its name has no "Opret" in it: it is there before the page's own "+" has
                * come (until the page's script has run), and a press on "Opret" then must
                * wait for the real one, not land on this.

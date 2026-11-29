@@ -13,16 +13,20 @@ import { Badge, Card, EmptyState, Field, Input, PageHeader, Select } from "@/com
 import { createDemoTeamAction, deleteTeam, removeDemoTeamAction, visitTeam } from "@/app/actions/teams";
 import { setTeamClubAction } from "@/app/actions/club";
 import { deleteClubLogo, saveClubLogo } from "@/app/actions/club-logos";
+import { deleteFeedback, setFeedbackHandled } from "@/app/actions/feedback";
+import { allFeedback, KIND_LABEL } from "@/lib/feedback";
+import { stampLabel } from "@/lib/time";
 
 type Club = { id: string; name: string };
 
 /**
  * The super admin's page, as tabs: the clubs (each opens its own page, where its teams are
- * made), every team on the installation, the clubs' logos and the test team. The "+" makes a
+ * made), every team on the installation, the clubs' logos, the test team and the feedback
+ * sent from "Feedback eller fejl". The "+" makes a
  * club or a team in one. Reads across teams on purpose, so `prisma` directly.
  */
 export async function AdminScreen() {
-  const [clubs, teams, logos] = await Promise.all([
+  const [clubs, teams, logos, feedback] = await Promise.all([
     allClubs(),
     prisma.team.findMany({
       orderBy: { name: "asc" },
@@ -36,7 +40,9 @@ export async function AdminScreen() {
       },
     }),
     prisma.clubLogo.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    allFeedback(),
   ]);
+  const openFeedback = feedback.filter((f) => !f.handledAt).length;
   const clubChoices = clubs.map(({ id, name }) => ({ id, name }));
   const crests = await clubLogos(clubs.map((c) => c.name));
 
@@ -131,9 +137,74 @@ export async function AdminScreen() {
               </Card>
             ),
           },
+          {
+            href: "/admin/feedback",
+            title: openFeedback > 0 ? `Feedback (${openFeedback})` : "Feedback",
+            children: <FeedbackTab feedback={feedback} />,
+          },
         ]}
       />
     </div>
+  );
+}
+
+type FeedbackRow = Awaited<ReturnType<typeof allFeedback>>[number];
+
+/** What players sent from "Feedback eller fejl": the unhandled first, newest first. */
+function FeedbackTab({ feedback }: { feedback: FeedbackRow[] }) {
+  if (feedback.length === 0) {
+    return <EmptyState icon="💬">Ingen feedback endnu. Den kommer, når nogen trykker &quot;Feedback eller fejl&quot; under +.</EmptyState>;
+  }
+  return (
+    <ul className="space-y-3">
+      {feedback.map((item) => (
+        <li key={item.id}>
+          <Card className={item.handledAt ? "opacity-60" : ""}>
+            <article aria-label={`${KIND_LABEL[item.kind]} fra ${item.author.name}`}>
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <Badge tone={item.kind === "BUG" ? "red" : "accent"}>{KIND_LABEL[item.kind]}</Badge>
+                {item.handledAt && <Badge tone="green">Klaret</Badge>}
+                <span className="font-medium text-slate-700">{item.author.name}</span>
+                {item.team && <span>{item.team.name}</span>}
+                <span>{stampLabel(item.createdAt)}</span>
+              </div>
+              <p className="text-sm break-words whitespace-pre-wrap">{item.message}</p>
+              <p className="mt-2 text-xs break-all text-slate-500">
+                Side: <code>{item.path}</code> · {item.author.email}
+              </p>
+              {item.errorText && (
+                <details className="mt-2">
+                  <summary className="press-text tap-inline cursor-pointer text-xs font-medium text-red-700">Fejlmeddelelse</summary>
+                  <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-slate-50 p-2 text-xs whitespace-pre-wrap break-words">{item.errorText}</pre>
+                </details>
+              )}
+              {item.userAgent && (
+                <details className="mt-1">
+                  <summary className="press-text tap-inline cursor-pointer text-xs text-slate-500">Browser</summary>
+                  <p className="mt-1 text-xs break-words text-slate-500">{item.userAgent}</p>
+                </details>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <ActionButton
+                  action={setFeedbackHandled}
+                  fields={{ id: item.id, handled: item.handledAt ? "false" : "true" }}
+                  label={item.handledAt ? "Åbn igen" : "Markér som klaret"}
+                  variant="secondary"
+                />
+                <ActionButton
+                  action={deleteFeedback}
+                  fields={{ id: item.id }}
+                  label="Slet"
+                  variant="ghost"
+                  confirm="Slet denne feedback?"
+                  confirmLabel="Slet"
+                />
+              </div>
+            </article>
+          </Card>
+        </li>
+      ))}
+    </ul>
   );
 }
 

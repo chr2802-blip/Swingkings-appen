@@ -2,6 +2,7 @@ import { test, expect } from "./helpers/fixtures";
 import { db, squad } from "./helpers/database";
 import { hold, holdAndChoose } from "./helpers/hold";
 import { choose, chooseMany } from "./helpers/select";
+import { openCreate } from "./helpers/create";
 
 /** The jobs' tab: a job of your own is also named on the details. */
 const jobsTab = (page: import("@playwright/test").Page) => page.getByRole("tabpanel", { name: /^Opgaver/ });
@@ -15,7 +16,7 @@ test("a player adds an activity with a standard job ticked, and it opens with th
   await db.taskTemplate.createMany({ data: [{ teamId: team.id, title: "Grill", people: 1 }, { teamId: team.id, title: "Frugt", people: 1 }] });
   await loginAs(anna);
   await page.goto("/aktiviteter");
-  await page.getByRole("button", { name: "Ny aktivitet" }).click();
+  await openCreate(page, "Ny aktivitet");
   const dialog = page.getByRole("dialog");
   // Matches and trainings come from KampKlar: the form has no type to pick.
   await expect(dialog.getByLabel("Type")).toHaveCount(0);

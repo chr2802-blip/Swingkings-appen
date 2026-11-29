@@ -2,12 +2,13 @@ import { test, expect } from "./helpers/fixtures";
 import { db, squad } from "./helpers/database";
 import { hold, holdAndChoose } from "./helpers/hold";
 import { openChoices } from "./helpers/select";
+import { openCreate } from "./helpers/create";
 
 test("a post with words shows in the feed, and a teammate reacts and comments", async ({ page, loginAs }) => {
   const { anna, bo } = await squad();
   await loginAs(anna);
   await page.goto("/oversigt");
-  await page.getByRole("button", { name: "Nyt opslag" }).click();
+  await openCreate(page, "Nyt opslag");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tekst").fill("Sikke en sejr i dag!");
   await dialog.getByRole("button", { name: "Del" }).click();
@@ -68,7 +69,7 @@ test("a poll hides its result until you have voted", async ({ page, loginAs }) =
   const { anna, bo } = await squad();
   await loginAs(anna);
   await page.goto("/oversigt");
-  await page.getByRole("button", { name: "Nyt opslag" }).click();
+  await openCreate(page, "Nyt opslag");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Tilføj afstemning" }).click();
   await dialog.getByLabel("Spørgsmål").fill("Hvornår er der julefrokost?");
@@ -261,7 +262,7 @@ test("a poll made with its result hidden shows nothing until its maker shows the
   const { anna, bo } = await squad();
   await loginAs(anna);
   await page.goto("/oversigt");
-  await page.getByRole("button", { name: "Nyt opslag" }).click();
+  await openCreate(page, "Nyt opslag");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Tilføj afstemning" }).click();
   await dialog.getByLabel("Spørgsmål").fill("Hvem er årets spiller?");
@@ -462,7 +463,7 @@ test("a poll's answers are ticked on the roster, with several answers allowed an
   await loginAs(anna);
   await page.goto("/oversigt");
   await expect(page.getByRole("button", { name: "Afstemning", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Nyt opslag" }).click();
+  await openCreate(page, "Nyt opslag");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Tilføj afstemning" }).click();
   await dialog.getByLabel("Spørgsmål").fill("Hvem tager kage med?");

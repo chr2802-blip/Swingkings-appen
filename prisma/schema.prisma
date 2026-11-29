@@ -167,6 +167,7 @@ model Team {
   reactions        Reaction[]
   seasons          Season[]
   notifications    Notification[]
+  feedback         Feedback[]
   photos           Photo[]           @relation("PhotoTeam")
   photo            Photo?            @relation("TeamPhoto", fields: [photoId], references: [id], onDelete: SetNull)
   postsShared      PostTeam[]
@@ -229,6 +230,7 @@ model User {
   postComments     PostComment[]
   reactions        Reaction[]
   activityComments ActivityComment[]
+  feedback         Feedback[]
 
   @@index([activeTeamId])
   @@index([photoId])
@@ -888,6 +890,7 @@ model Notification {
   matchId     String?
   challengeId String?
   fineId      String?
+  feedbackId  String?
   readAt      DateTime?
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @default(now()) @updatedAt
@@ -899,12 +902,14 @@ model Notification {
   match     Match?     @relation(fields: [matchId], references: [id], onDelete: Cascade)
   challenge Challenge? @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   fine      Fine?      @relation(fields: [fineId], references: [id], onDelete: Cascade)
+  feedback  Feedback?  @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
 
   @@index([userId, teamId, updatedAt])
   @@index([teamId])
   @@index([updatedAt])
   @@index([taskId])
   @@index([postId])
+  @@index([feedbackId])
   @@index([matchId])
   @@index([challengeId])
   @@index([fineId])
@@ -1060,5 +1065,39 @@ model MatchTeam {
   team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
   @@id([matchId, teamId])
+  @@index([teamId])
+}
+
+enum FeedbackKind {
+  BUG
+  IDEA
+}
+
+/**
+ * Feedback or a bug report from somebody using the app ("Feedback eller fejl" in every
+ * page's "+"), read by the super admin under /admin → Feedback (`src/lib/feedback.ts`).
+ * `teamId` is the team on screen when it was sent, for context only: the list crosses teams
+ * on purpose. `path` is the page it was sent from, `errorText` an error message the app
+ * caught or the person pasted, `userAgent` the browser, from the request. Goes with the
+ * author's account.
+ */
+model Feedback {
+  id        String       @id @default(cuid())
+  kind      FeedbackKind
+  message   String
+  errorText String?
+  path      String
+  userAgent String?
+  authorId  String
+  teamId    String?
+  handledAt DateTime?
+  createdAt DateTime     @default(now())
+
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  team          Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  notifications Notification[]
+
+  @@index([createdAt])
+  @@index([authorId])
   @@index([teamId])
 }

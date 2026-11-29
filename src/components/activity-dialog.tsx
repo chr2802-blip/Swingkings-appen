@@ -32,6 +32,7 @@ export function ActivityDialog({
     <FormDialog
       trigger={activity ? "Ret aktivitet" : "Ny aktivitet"}
       triggerVariant={activity ? "secondary" : "primary"}
+      triggerIcon={activity ? undefined : "📅"}
       title={activity ? "Ret aktivitet" : "Ny aktivitet"}
       action={saveActivity}
       submitLabel="Gem aktivitet"

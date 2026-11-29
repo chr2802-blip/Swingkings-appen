@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/fixtures";
 import { db, squad } from "./helpers/database";
 import { tapProblems } from "./helpers/tap-audit";
+import { openCreate } from "./helpers/create";
 
 /**
  * Everything a person can press answers the press, and is big enough to hit: the demo
@@ -112,7 +113,7 @@ test("every button and link on the team's pages presses in and is at least 32 by
       () => expect(page.getByRole("dialog").last().getByText("Meldt af")).toBeVisible(),
     )),
     ...(await auditSheet(page, `/aktiviteter/${next.id}`, () => page.locator("button.app-create").click())),
-    ...(await auditSheet(page, "/aktiviteter", () => page.getByRole("button", { name: "Ny aktivitet" }).click())),
+    ...(await auditSheet(page, "/aktiviteter", () => openCreate(page, "Ny aktivitet"))),
   );
   expect(problems).toEqual([]);
 });

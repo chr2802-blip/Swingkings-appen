@@ -1,6 +1,7 @@
 import { test, expect } from "./helpers/fixtures";
 import { db, member, squad } from "./helpers/database";
 import { choose } from "./helpers/select";
+import { openCreate } from "./helpers/create";
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
 /** A datetime-local value on the team's clock. */
@@ -35,8 +36,7 @@ test("the super admin makes a club with the +, makes a team in it, places an old
   const club = await db.club.findFirstOrThrow();
   await expect(page.getByText("Ingen hold i klubben endnu. Opret det første med +.")).toBeVisible();
 
-  // One thing to make here, so the + is the team's dialog itself.
-  await page.getByRole("button", { name: "Nyt hold" }).click();
+  await openCreate(page, "Nyt hold");
   const newTeam = page.getByRole("dialog", { name: "Nyt hold" });
   await newTeam.getByLabel("Holdets navn").fill("Damer 1");
   await newTeam.getByRole("button", { name: "Opret hold" }).click();

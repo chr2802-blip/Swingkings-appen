@@ -241,6 +241,15 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   bell's count); "ny" is `readAt` null, cleared by opening it in the center or the push.
   The daily job deletes rows older than `KEEP_DAYS`; a new season deletes the fine and
   challenge ones.
+- **Feedback** (`Feedback`, `src/lib/feedback.ts`, `src/app/actions/feedback.ts`): every
+  page's "+" ("Opret") ends in "Feedback eller fejl" (`FeedbackDialog`) — `CreateMenu` adds
+  it, and on a page with no "+" of its own the layout's `FeedbackCreate` draws one with that
+  row alone (not on /chat). There is no single-dialog "+": a page's "+" is always the
+  drawer. `sendFeedback` (anybody signed in, `takeAttempt("feedback")`) keeps the message, an
+  error message (`ErrorCatcher` and the error page remember the last one,
+  `src/lib/caught-error.ts`), the page and the browser; the super admin is told (on the
+  first team they are on) and reads, marks handled and deletes it under /admin → Feedback.
+  It crosses teams on purpose (`prisma`), and goes with the author's account.
 - **Push and realtime are optional** and silent when unconfigured; the push from `notify`
   and `announce` run after the response via `after()`.
 - **Open pages stay current through Realtime nudges** (`src/lib/realtime-topic.ts`): the
