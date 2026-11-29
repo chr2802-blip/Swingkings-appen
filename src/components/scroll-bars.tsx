@@ -9,14 +9,13 @@ const DISTANCE = 90;
 const TOP = 64;
 /** How long the page must be still before the bars settle all the way in or out. */
 const SETTLE_MS = 140;
-/** This close to the end of the page counts as the end. */
-const END = 4;
 
 /**
  * Moves the header, the tab bar and the "+" with the scroll: down a page they slide out as
  * far as the page has moved, back up they slide in, and when the scrolling stops they
- * settle the rest of the way, whichever way is nearer. They come back on a new page, at
- * the top of one, and at the end of one, where there is nothing left to read.
+ * settle the rest of the way, whichever way is nearer. They come back on a new page and at
+ * the top of one — not at the end of one: reaching the end leaves them as they are, and
+ * only scrolling back up brings them in.
  *
  * Only scrolling moves them. A phone's browser shows and hides its own toolbar near the
  * end of a page, which changes the window's height and so where the end is; read as a
@@ -63,10 +62,10 @@ export function ScrollBars() {
       }
       // A scroll that moved nothing moves nothing. The browser sends one a frame after the
       // window grew, for the page it pulled back to its new end — which was read with the
-      // resize above — and read as a scroll to the end, it brought the bars back.
+      // resize above.
       if (moved === 0) return;
       window.clearTimeout(timer);
-      if (y < TOP || y >= max - END) {
+      if (y < TOP) {
         write(0, false);
         return;
       }

@@ -307,9 +307,11 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
         <div ref={bottom} />
       </ol>
 
+      {/* Its 2rem below reach into the page's 7rem foot, so at the end of the chat it rests
+          5rem up, where it stands while scrolling, and goes down with the bar as far. */}
       <form
         onSubmit={send}
-        className="app-composer sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] -mx-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg md:bottom-4"
+        className="app-composer sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] -mx-1 -mb-8 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg md:bottom-4 md:mb-0"
       >
         {(photoIds.length > 0 || uploading) && (
           <ul className="scrollbar-hidden mb-2 flex gap-2 overflow-x-auto pt-1" aria-label="Valgte billeder">

@@ -576,8 +576,14 @@ test("the chat's message box goes down with the tab bar, leaving no empty strip 
   await expect(page.locator("html")).toHaveAttribute("data-bars", "hidden");
   await expect.poll(gapBelow).toBeLessThan(30);
 
-  // At the newest message again: the bar is back, and the box sits just above it.
+  // Down at the newest message: the bar stays away, the box still at the foot.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await frame();
+  await expect(page.locator("html")).toHaveAttribute("data-bars", "hidden");
+  await expect.poll(gapBelow).toBeLessThan(30);
+
+  // A little back up: the bar is back, and the box sits just above it.
+  await page.evaluate(() => window.scrollBy(0, -120));
   await expect(page.locator("html")).not.toHaveAttribute("data-bars");
   await expect.poll(gapBelow).toBeGreaterThan(60);
   await expect(page.getByRole("navigation").last().getByRole("link", { name: "Profil" })).toBeInViewport({ ratio: 1 });
