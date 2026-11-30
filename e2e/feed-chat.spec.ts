@@ -644,6 +644,39 @@ test("the chat's message box goes down with the tab bar, leaving no empty strip 
   await expect(page.getByRole("navigation").last().getByRole("link", { name: "Profil" })).toBeInViewport({ ratio: 1 });
 });
 
+test("a message just sent shows above the message box, not under it or the tab bar", async ({ page, loginAs }) => {
+  const { team, anna, bo } = await squad();
+  await db.chatMessage.createMany({
+    data: Array.from({ length: 20 }, (_, i) => ({
+      teamId: team.id,
+      authorId: i % 2 ? anna.id : bo.id,
+      body: `Besked ${i + 1}`,
+      createdAt: new Date(Date.now() - (20 - i) * 60_000),
+    })),
+  });
+  await loginAs(anna);
+  await page.goto("/chat");
+  await expect(page.getByText("Besked 20", { exact: true })).toBeVisible();
+  const box = page.locator("form").filter({ has: page.getByRole("textbox", { name: "Besked" }) });
+  const bar = page.getByRole("navigation").last();
+  /** How far the bottom of a text sits above whatever covers the foot of the screen. */
+  const clearance = async (text: string) => {
+    const message = (await page.getByText(text, { exact: true }).boundingBox())!;
+    const form = (await box.boundingBox())!;
+    const tabs = (await bar.boundingBox())!;
+    const barTop = (await bar.evaluate((el) => getComputedStyle(el).visibility !== "hidden")) ? tabs.y : Infinity;
+    return Math.round(Math.min(form.y, barTop, page.viewportSize()!.height) - (message.y + message.height));
+  };
+
+  // On arrival the newest message stands clear of the box.
+  await expect.poll(() => clearance("Besked 20")).toBeGreaterThanOrEqual(0);
+
+  await page.getByRole("textbox", { name: "Besked" }).fill("Ses i aften");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Ses i aften", { exact: true })).toBeVisible();
+  await expect.poll(() => clearance("Ses i aften")).toBeGreaterThanOrEqual(0);
+});
+
 test("leaving the chat keeps the app running", async ({ page, loginAs }) => {
   // Chrome's scrollIntoView now returns a Promise; an effect that handed it back to React
   // was called as its clean-up on the way out, and the whole app fell over. React reports
