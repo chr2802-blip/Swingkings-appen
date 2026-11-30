@@ -35,7 +35,6 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
   const [uploading, setUploading] = useState<{ done: number; of: number } | null>(null);
   const [viewing, setViewing] = useState<{ photoIds: string[]; index: number } | null>(null);
   const [pending, startTransition] = useTransition();
-  const bottom = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastId = useRef(initial.messages.at(-1)?.id);
   const top = useRef<HTMLDivElement>(null);
@@ -122,18 +121,19 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
     fromBottom.current = null;
   }, [page]);
 
-  // Scroll to the newest message when one arrives, not on every redraw.
+  // Scroll to the newest message when one arrives, not on every redraw. To the end of the
+  // page, not the last message to the foot of the screen: the message box and the tab bar
+  // stand over that foot, and the newest message landed under them. At the end the box
+  // rests below the messages instead.
   useEffect(() => {
     const newest = messages.at(-1)?.id;
     if (newest !== lastId.current) {
       lastId.current = newest;
-      bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      toEnd("smooth");
     }
   }, [messages]);
-  // A body, not an arrow's value: newer browsers return a Promise from scrollIntoView, and
-  // React would call it as the effect's clean-up when the chat is left.
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end" });
+    toEnd("instant");
   }, []);
 
   /** Each picture is shrunk and uploaded the moment it is picked, one after the other, in the order chosen. */
@@ -304,7 +304,6 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
             </li>
           );
         })}
-        <div ref={bottom} />
       </ol>
 
       {/* Its 2rem below reach into the page's 7rem foot, so at the end of the chat it rests
@@ -463,4 +462,9 @@ function ChatPhotos({ photoIds, onOpen }: { photoIds: string[]; onOpen: (index: 
       })}
     </div>
   );
+}
+
+/** To the end of the page, where the message box sits below the newest message. */
+function toEnd(behavior: ScrollBehavior) {
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
 }
