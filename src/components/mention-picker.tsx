@@ -3,14 +3,18 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Avatar } from "@/components/photo";
 import { Textarea } from "@/components/ui";
-import { activeMention, insertMention, suggestMembers } from "@/lib/mentions";
+import { EVERYONE, activeMention, insertMention, offersEveryone, suggestMembers } from "@/lib/mentions";
 
 export type MentionMember = { userId: string; name: string; photoId: string | null };
+
+/** "@alle" in the list of names offered: the whole team. Its id is no person's. */
+const ALL: MentionMember = { userId: "@alle", name: EVERYONE, photoId: null };
 
 /**
  * Tagging while typing, for a box whose words the caller holds (`value`): typing "@"
  * offers the teammates whose names begin with what follows, and choosing one writes
- * "@Name " into the words. Shared by the comment box and a post's text.
+ * "@Name " into the words; "@alle" is offered after the names, for the whole team. Shared
+ * by the comment box, a post's text and the chat.
  */
 export function useMentionPicker({
   value,
@@ -31,7 +35,10 @@ export function useMentionPicker({
   const [dismissed, setDismissed] = useState<number | null>(null);
 
   const mention = activeMention(value, caret);
-  const suggestions = mention && mention.start !== dismissed ? suggestMembers(mention.query, members, excludeId) : [];
+  const suggestions =
+    mention && mention.start !== dismissed
+      ? [...suggestMembers(mention.query, members, excludeId), ...(members.length > 0 && offersEveryone(mention.query) ? [ALL] : [])]
+      : [];
   const open = suggestions.length > 0;
   const active = Math.min(highlight, suggestions.length - 1);
 
@@ -110,10 +117,23 @@ export function MentionList({
           onClick={() => onChoose(member)}
           className={`flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm ${index === active ? "bg-slate-100" : ""}`}
         >
-          <span aria-hidden className="shrink-0">
-            <Avatar name={member.name} photoId={member.photoId} size="sm" />
-          </span>
-          <span>{member.name}</span>
+          {member === ALL ? (
+            <>
+              <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100">
+                👥
+              </span>
+              <span>
+                @{EVERYONE} <span className="text-slate-500">· hele holdet</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span aria-hidden className="shrink-0">
+                <Avatar name={member.name} photoId={member.photoId} size="sm" />
+              </span>
+              <span>{member.name}</span>
+            </>
+          )}
         </li>
       ))}
     </ul>

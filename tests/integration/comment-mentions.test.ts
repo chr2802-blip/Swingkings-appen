@@ -65,18 +65,17 @@ describe("tagging in a comment", () => {
     expect(sent).toHaveLength(3);
   });
 
-  it("an author who wants to hear only when tagged hears no comment on their post, but does hear being tagged", async () => {
-    const { team, anna, bo } = await makeSquad();
-    await prisma.teamMember.update({ where: { userId_teamId: { userId: anna.id, teamId: team.id } }, data: { pushLevel: "MENTIONS" } });
+  it("@alle tags everybody on the team, the author included, once each", async () => {
+    const { team, admin, anna, bo, treasurer } = await makeSquad();
     const post = await prisma.post.create({ data: { teamId: team.id, authorId: anna.id, body: "Sejr!" } });
     await listening(anna.id);
     await signIn(bo);
-    await addComment(undefined, formData({ postId: post.id, body: "Flot" }));
+    expect(await addComment(undefined, formData({ postId: post.id, body: "@alle fest i aften" }))).toEqual({ ok: true });
     await runAfter();
-    expect(sent).toEqual([]);
-    await addComment(undefined, formData({ postId: post.id, body: "@Anna flot" }));
-    await runAfter();
-    expect(sent).toEqual([{ to: [anna.id], title: "Bo nævnte dig i en kommentar" }]);
+    expect(sent).toHaveLength(3);
+    expect(sent).toEqual(
+      expect.arrayContaining([admin, anna, treasurer].map((who) => ({ to: [who.id], title: "Bo nævnte dig i en kommentar" }))),
+    );
   });
 
   it("without a tag, only the author hears of it, as before", async () => {

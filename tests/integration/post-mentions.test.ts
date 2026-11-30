@@ -33,6 +33,14 @@ describe("tagging in a post", () => {
     expect(poll.post.body).toBe("@Kasserer skal vi grille?");
   });
 
+  it("tags the whole team with @alle, who all hear it as being tagged", async () => {
+    const { anna, bo, treasurer, admin } = await makeSquad();
+    await signIn(bo);
+    expect(await createPost(undefined, formData({ body: "@alle husk festen lørdag" }))).toEqual({ ok: true });
+    for (const who of [anna, treasurer, admin]) expect(await told(who.id)).toEqual(["MENTIONS: Bo nævnte dig i et opslag"]);
+    expect(await told(bo.id)).toEqual([]);
+  });
+
   it("cannot tag somebody on another team", async () => {
     const { bo } = await makeSquad();
     const other = await makeSquad("Andre");

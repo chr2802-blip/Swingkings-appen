@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeMention, insertMention, mentionSegments, mentionedIds, suggestMembers, withReplyTag } from "@/lib/mentions";
+import { activeMention, insertMention, mentionSegments, mentionedIds, offersEveryone, suggestMembers, withReplyTag } from "@/lib/mentions";
 
 const anna = { userId: "a", name: "Anna" };
 const annaH = { userId: "ah", name: "Anna Hansen" };
@@ -16,6 +16,27 @@ describe("mentions", () => {
     expect(mentionedIds("@Bob @Bodil bo@Bo.dk", team)).toEqual([]);
     expect(mentionedIds("(@Bo) @Bo!", team)).toEqual(["b"]);
     expect(mentionedIds("@Kasper", team)).toEqual([]);
+  });
+
+  it("tags the whole team with @alle, after anybody named, but only as a whole word", () => {
+    expect(mentionedIds("@Bo og @alle: træning!", team)).toEqual(["b", "a", "ah"]);
+    expect(mentionedIds("@ALLE", team)).toEqual(["a", "ah", "b"]);
+    expect(mentionedIds("@allesammen alle@x.dk", team)).toEqual([]);
+    expect(mentionSegments("Hej @alle!", team)).toEqual([{ text: "Hej " }, { text: "@alle", everyone: true }, { text: "!" }]);
+  });
+
+  it("lets a teammate whose name begins with Alle be tagged by it", () => {
+    const alle = { userId: "x", name: "Alle Hansen" };
+    expect(mentionedIds("@Alle Hansen kommer", [...team, alle])).toEqual(["x"]);
+    expect(mentionedIds("@alle kommer", [...team, alle])).toEqual(["a", "ah", "b", "x"]);
+  });
+
+  it("offers @alle while what is typed could still become it", () => {
+    expect(offersEveryone("")).toBe(true);
+    expect(offersEveryone("Al")).toBe(true);
+    expect(offersEveryone("alle")).toBe(true);
+    expect(offersEveryone("an")).toBe(false);
+    expect(offersEveryone("alle ")).toBe(false);
   });
 
   it("cuts the words into plain text and tagged names", () => {

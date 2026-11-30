@@ -10,7 +10,7 @@ import { PollView } from "@/components/poll-view";
 import { CommentsDrawer } from "@/components/comments-drawer";
 import type { CommentMember } from "@/components/comment-form";
 import { PostMenu, PostState } from "@/components/post-menu";
-import { mentionSegments } from "@/lib/mentions";
+import { MentionText } from "@/components/mention-text";
 
 export type FeedPost = Awaited<ReturnType<typeof feedPosts>>[number];
 
@@ -81,17 +81,7 @@ export function FeedPostCard({
         {post.body && (
           <p className="px-4 pb-3 text-sm break-words whitespace-pre-line">
             {/* Teammates tagged in a team's post link to their page; a club post tags nobody. */}
-            {club
-              ? post.body
-              : mentionSegments(post.body, members).map((segment, index) =>
-                  segment.userId ? (
-                    <PlayerLink key={index} userId={segment.userId} className="font-semibold text-[var(--accent-text)]">
-                      {segment.text}
-                    </PlayerLink>
-                  ) : (
-                    segment.text
-                  ),
-                )}
+            {club ? post.body : <MentionText body={post.body} members={members} />}
           </p>
         )}
         {post.photoIds.length > 0 && (

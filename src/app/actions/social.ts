@@ -55,6 +55,18 @@ export async function sendChatMessage(_prev: ActionResult, formData: FormData): 
   });
   announce(user.teamId, CHAT_POSTED);
 
+  // Those tagged ("@Anna", "@alle") hear of it even with the chat's push turned off. On the
+  // phone it shares the chat's tag, so the chat's own push, if it comes, takes its place.
+  if (text.data) {
+    const tagged = mentionedIds(text.data, await teamRoster(user.teamId));
+    await notify(user.teamId, tagged, user.id, {
+      category: "MENTIONS",
+      title: `${user.name} nævnte dig i chatten`,
+      body: text.data.slice(0, 140),
+      url: "/chat",
+      tag: `chat-${user.teamId}`,
+    });
+  }
   // Grouped: one buzz, then quiet updates ("7 nye beskeder") — `src/lib/grouped-push.ts`.
   notifyChatLater(user.teamId, user.teamName, user.id);
   revalidatePath("/chat");

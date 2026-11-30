@@ -58,9 +58,9 @@ export async function recordNotifications(
   const db = teamDb(teamId);
   const members = await db.teamMember.findMany({
     where: { userId: { in: wanted.map((item) => item.userId) } },
-    select: { userId: true, mutedPush: true, pushLevel: true },
+    select: { userId: true, mutedPush: true },
   });
-  const muted = new Map(members.map((m) => [m.userId, m]));
+  const muted = new Map(members.map((m) => [m.userId, m.mutedPush]));
   const rows = wanted.filter((item) => muted.has(item.userId));
   if (rows.length === 0) return [];
 
@@ -86,8 +86,7 @@ export async function recordNotifications(
   return created.map(({ id, userId }) => {
     const { userId: _userId, ...notice } = byUser.get(userId)!;
     void _userId;
-    const member = muted.get(userId)!;
-    return { id, userId, notice, push: pushes(notice.category, member.mutedPush, notice.always, member.pushLevel) };
+    return { id, userId, notice, push: pushes(notice.category, muted.get(userId) ?? [], notice.always) };
   });
 }
 
@@ -215,7 +214,7 @@ export type NotificationItem = {
   at: string;
 };
 
-/** The center: the newest notifications, the bell's count, how much pushes and the categories muted. */
+/** The center: the newest notifications, the bell's count, and what is muted (the chat, or nothing). */
 export async function notificationCenter(teamId: string, userId: string) {
   const db = teamDb(teamId);
   const [rows, member, unseen] = await Promise.all([
@@ -225,7 +224,7 @@ export async function notificationCenter(teamId: string, userId: string) {
       take: LIST_SIZE,
       select: { id: true, category: true, title: true, body: true, url: true, readAt: true, updatedAt: true },
     }),
-    db.teamMember.findFirst({ where: { userId }, select: { mutedPush: true, pushLevel: true } }),
+    db.teamMember.findFirst({ where: { userId }, select: { mutedPush: true } }),
     unseenCount(teamId, userId),
   ]);
   const items: NotificationItem[] = rows.map((row) => ({
@@ -237,7 +236,7 @@ export async function notificationCenter(teamId: string, userId: string) {
     read: row.readAt !== null,
     at: row.updatedAt.toISOString(),
   }));
-  return { items, unseen, muted: member?.mutedPush ?? [], level: member?.pushLevel ?? "ALL" };
+  return { items, unseen, muted: member?.mutedPush ?? [] };
 }
 
 /** Marks one of this person's own notifications read; false when there is no such one on the team. */

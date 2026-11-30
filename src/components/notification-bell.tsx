@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import type { NotificationCategory, PushLevel } from "@prisma/client";
+import type { NotificationCategory } from "@prisma/client";
 import { Modal, ModalBody } from "@/components/modal";
 import { Button } from "@/components/ui";
 import { NotificationSetup } from "@/components/notification-setup";
 import { followTeamSignal } from "@/components/team-signal";
 import { useFormAction } from "@/components/use-form-action";
 import { NOTIFIED } from "@/lib/realtime-topic";
-import { ALWAYS_SENT, PUSH_CATEGORIES, PUSH_LEVELS, bellLabel, opensOutside } from "@/lib/notification-categories";
+import { ALWAYS_SENT, PUSH_CATEGORIES, bellLabel, opensOutside } from "@/lib/notification-categories";
 import { stampLabel } from "@/lib/time";
 import type { NotificationItem } from "@/lib/notifications";
 import {
@@ -22,7 +22,7 @@ import {
 /** Without the socket, the count is asked this often while the app is in view. */
 const POLL_MS = 60_000;
 
-type Center = { items: NotificationItem[]; unseen: number; muted: NotificationCategory[]; level: PushLevel };
+type Center = { items: NotificationItem[]; unseen: number; muted: NotificationCategory[] };
 type Tab = "list" | "settings";
 
 const one = (fields: Record<string, string> = {}) => {
@@ -190,11 +190,7 @@ export function NotificationBell({ initialUnseen }: { initialUnseen: number }) {
           {!center && !failed && <p className="text-sm text-slate-500">Henter…</p>}
           {center && tab === "list" && <List items={center.items} unread={unread} onFollow={follow} onReadAll={readAll} />}
           {center && tab === "settings" && (
-            <Settings
-              muted={center.muted}
-              level={center.level}
-              onSaved={(muted, level) => setCenter((c) => c && { ...c, muted, level })}
-            />
+            <Settings muted={center.muted} onSaved={(muted) => setCenter((c) => c && { ...c, muted })} />
           )}
         </ModalBody>
       </Modal>
@@ -256,60 +252,20 @@ function List({
   );
 }
 
-/**
- * How much pushes on this team — everything, only being tagged, or nothing — and under
- * "Alt" which categories. The switches stay in the form when hidden, so what was muted is
- * kept for the day "Alt" is chosen again.
- */
-function Settings({
-  muted,
-  level: savedLevel,
-  onSaved,
-}: {
-  muted: NotificationCategory[];
-  level: PushLevel;
-  onSaved: (muted: NotificationCategory[], level: PushLevel) => void;
-}) {
-  const [level, setLevel] = useState<PushLevel>(savedLevel);
+/** What always comes, and the one switch there is: the chat. */
+function Settings({ muted, onSaved }: { muted: NotificationCategory[]; onSaved: (muted: NotificationCategory[]) => void }) {
   const { state, pending, handleSubmit } = useFormAction(saveNotificationSettings, {
     onSuccess: (form) => {
-      const data = new FormData(form);
-      const on = data.getAll("on").map(String);
-      onSaved(
-        PUSH_CATEGORIES.map((c) => c.value).filter((value) => !on.includes(value)),
-        String(data.get("level")) as PushLevel,
-      );
+      const on = new FormData(form).getAll("on").map(String);
+      onSaved(PUSH_CATEGORIES.map((c) => c.value).filter((value) => !on.includes(value)));
     },
   });
   return (
     <div className="space-y-5">
       <NotificationSetup />
       <form onSubmit={handleSubmit} className="space-y-4">
-        <p className="text-sm text-slate-600">
-          Vælg hvad der giver en notifikation på telefonen. Alt står stadig her under klokken.
-        </p>
-        <fieldset className="space-y-2">
-          <legend className="sr-only">Notifikationer på telefonen</legend>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
-            {PUSH_LEVELS.map((choice) => (
-              <label key={choice.value} className="press-card flex cursor-pointer items-start gap-3 px-4 py-3">
-                <input
-                  type="radio"
-                  name="level"
-                  value={choice.value}
-                  checked={level === choice.value}
-                  onChange={() => setLevel(choice.value)}
-                  className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-slate-900">{choice.label}</span>
-                  <span className="block text-xs text-slate-500">{choice.hint}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <ul hidden={level !== "ALL"} aria-label="Hvad giver en notifikation" className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
+        <p className="text-sm text-slate-600">{ALWAYS_SENT} Alt står også her under klokken.</p>
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
           {PUSH_CATEGORIES.map((category) => (
             <li key={category.value}>
               <label className="press-card flex cursor-pointer items-start gap-3 px-4 py-3">
@@ -329,7 +285,6 @@ function Settings({
             </li>
           ))}
         </ul>
-        <p className="text-xs text-slate-500">{ALWAYS_SENT}</p>
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={pending}>
             {pending ? "Gemmer…" : "Gem"}

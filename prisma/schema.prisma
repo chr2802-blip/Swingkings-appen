@@ -80,28 +80,16 @@ enum HandoverStatus {
   WITHDRAWN
 }
 
-/**
- * How much reaches a person's phone on a team (`TeamMember.pushLevel`): ALL (what is not in
- * `mutedPush`), MENTIONS (only being tagged or answered) or NONE. TEAM notices and the few
- * `always` ones push whatever it says; the notification center shows everything.
- */
-enum PushLevel {
-  ALL
-  MENTIONS
-  NONE
-}
-
 enum ChallengeStatus {
   PENDING
   SETTLED
 }
 
 /**
- * What a notification is about, for the notification center and the settings on it. A
- * person can turn push off per category (`TeamMember.mutedPush`); the center shows
- * everything regardless. TEAM (an admin's notices, a new season) cannot be turned off,
- * nor can a few single kinds that wait on the person (`always` in `src/lib/notifications.ts`).
- * MENTIONS is being tagged ("@Anna") in a post or comment, or answered in one.
+ * What a notification is about, for the notification center. Everything pushes; the only
+ * push a person can turn off is the chat's (`TeamMember.mutedPush` holding CHAT), which
+ * has no rows here. MENTIONS is being tagged ("@Anna", "@alle") in a post, a comment or
+ * the chat, or answered in a comment — it pushes even with the chat turned off.
  */
 enum NotificationCategory {
   FINES
@@ -277,10 +265,9 @@ model TeamMember {
   kampklarName        String?
   /// When this person last opened the notification center; the bell counts what came after.
   notificationsSeenAt DateTime?
-  /// The categories this person gets no push for on this team. The center still shows them.
+  /// What this person gets no push for on this team: only the chat can be (CHAT); being tagged
+  /// in it still pushes. The center shows everything.
   mutedPush           NotificationCategory[] @default([])
-  /// How much of it pushes on this team: everything not muted, only being tagged, or nothing.
-  pushLevel           PushLevel              @default(ALL)
   createdAt           DateTime               @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

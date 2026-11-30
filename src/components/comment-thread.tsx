@@ -5,7 +5,7 @@ import { PlayerLink } from "@/components/player-link";
 import { useEffect, useRef, useTransition } from "react";
 import { Holdable, type HoldAction } from "@/components/reactions";
 import type { CommentMember, ReplyTarget } from "@/components/comment-form";
-import { mentionSegments } from "@/lib/mentions";
+import { MentionText } from "@/components/mention-text";
 import type { ReactionTarget, Reactor } from "@/lib/reactions";
 import { possessive } from "@/lib/names";
 import type { ActionResult } from "@/lib/action-result";
@@ -152,15 +152,7 @@ function Comment({
             <PlayerLink userId={comment.author.id}>{comment.author.name}</PlayerLink>
           </p>
           <p className="text-sm break-words whitespace-pre-line">
-            {mentionSegments(comment.body, members).map((segment, index) =>
-              segment.userId ? (
-                <PlayerLink key={index} userId={segment.userId} className="font-semibold text-[var(--accent-text)]">
-                  {segment.text}
-                </PlayerLink>
-              ) : (
-                segment.text
-              ),
-            )}
+            <MentionText body={comment.body} members={members} />
           </p>
         </div>
       </Holdable>

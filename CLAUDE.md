@@ -203,12 +203,15 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
 - **A feed post's pictures** are `PostPhoto` rows (up to `MAX_POST_PHOTOS`), read with
   `readPhotoChoices`.
 - **A feed post** is edited (`editPost`: words and pictures, never the poll) and deleted by
-  its author or `canAdministerTeam`. Teammates are tagged in a team post's words ("@Anna",
-  `src/lib/mentions.ts`, `MentionTextarea`) as in a comment: nothing is stored, the tagged
-  are told on `createPost`, and on `editPost` only those newly tagged; a club post tags nobody. anybody on the team pins and unpins it (`pinPost`).
+  its author or `canAdministerTeam`; anybody on the team pins and unpins it (`pinPost`).
   Pinned posts lead the first page of `feedPosts` and are not counted in its pages
   (`nextFeedCursor`). A single-choice poll is voted by pressing the answer; only a
   multiple-choice one has "Stem".
+- **Tagging** ("@Anna", or "@alle" for the whole team) works the same in a team post, a
+  comment and the chat: written into the words, nothing stored, read against the writer's
+  team roster when saved (to notify, `MENTIONS`) and when shown (`MentionText`), typed with
+  the picker (`useMentionPicker`/`MentionTextarea`, `src/components/mention-picker.tsx`).
+  `editPost` tells only those newly tagged; a club post tags nobody.
 - **Club logos** (`ClubLogo`, `src/lib/club-logos.ts`) are the super admin's, put in under
   /admin and shared by every team — no `teamId`. A club is found by its folded name
   (`clubKey`), also without a team number ("Hvidovre IF (2)"). Served from
@@ -235,14 +238,12 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   happened twice and failed CI a few runs in ten; `tests/unit/no-suspense.test.ts` refuses it.
 - **Notifications go through `notify`/`notifyEach`** (`src/lib/notifications.ts`), never
   `sendPushToUsers` directly: they write a `Notification` row per person (the notification
-  center, the bell beside the chat) before the response, and push after it unless the person
-  muted that category on the team (`TeamMember.mutedPush`), or chose less on the team
-  (`TeamMember.pushLevel`: ALL, MENTIONS — only being tagged or answered, the `MENTIONS`
-  category — or NONE; `pushes` in `src/lib/notification-categories.ts`, and the grouped chat
-  and comment pushes go only to ALL). Every notice names a `category`;
-  `TEAM` and `always: true` (pay your fines, take over a task) cannot be muted. Link it to what
+  center, the bell beside the chat) before the response, and push after it. Everything
+  pushes: the only push that can be turned off is the chat's (`TeamMember.mutedPush` holding
+  CHAT, per team), and being tagged in the chat (`MENTIONS`) pushes even then. Every notice
+  names a `category`. Link it to what
   it is about (`taskId`, `postId`, `matchId`, `challengeId`, `fineId`) so deleting that deletes
-  it. The chat has no rows (its own count), only a mutable push. Comments on one's own post
+  it. The chat has no rows (its own count) but its tags. Comments on one's own post
   are one row per post while unread (`recordComment`). "Set" is `notificationsSeenAt` (the
   bell's count); "ny" is `readAt` null, cleared by opening it in the center or the push.
   The daily job deletes rows older than `KEEP_DAYS`; a new season deletes the fine and

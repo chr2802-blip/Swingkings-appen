@@ -46,8 +46,6 @@ const pushedTo = () => push.sent.map((s) => s.endpoint.split("/").pop()).sort();
 
 const mute = (userId: string, teamId: string, mutedPush: ("FINES" | "CHAT" | "REMINDERS" | "TASKS" | "COMMENTS")[]) =>
   prisma.teamMember.update({ where: { userId_teamId: { userId, teamId } }, data: { mutedPush } });
-const pushLevel = (userId: string, teamId: string, level: "ALL" | "MENTIONS" | "NONE") =>
-  prisma.teamMember.update({ where: { userId_teamId: { userId, teamId } }, data: { pushLevel: level } });
 
 const rowsFor = (userId: string, teamId?: string) =>
   prisma.notification.findMany({ where: { userId, ...(teamId ? { teamId } : {}) }, orderBy: { createdAt: "asc" } });
@@ -77,33 +75,17 @@ describe("notify", () => {
     expect(annas).toEqual({ title: "Bøde", body: "For sent", url: "/boder", notificationId: rows.find((r) => r.userId === anna.id)!.id });
   });
 
-  it("keeps a muted category under the bell but off the phone, unless it waits on the person", async () => {
+  it("pushes everything and keeps it under the bell — even a category muted before only the chat could be", async () => {
     const { team, admin, anna } = await makeSquad();
     await subscribe(anna.id, "anna");
-    await mute(anna.id, team.id, ["FINES"]);
+    await mute(anna.id, team.id, ["FINES", "TASKS", "CHAT"]);
 
     await notify(team.id, [anna.id], admin.id, notice);
+    await notify(team.id, [anna.id], admin.id, { ...notice, category: "TASKS", title: "Ny opgave" });
+    await notify(team.id, [anna.id], admin.id, { ...notice, category: "MENTIONS", title: "Træner nævnte dig i chatten" });
     await runAfter();
-    expect(push.sent).toHaveLength(0);
-    expect(await rowsFor(anna.id)).toHaveLength(1);
-
-    await notify(team.id, [anna.id], admin.id, { ...notice, title: "Betal dine bøder", always: true });
-    await notify(team.id, [anna.id], admin.id, { ...notice, category: "TEAM", title: "Fra træneren" });
-    await runAfter();
-    expect(push.sent.map((s) => s.payload.title)).toEqual(["Betal dine bøder", "Fra træneren"]);
-  });
-
-  it("mutes per team: muted on one team is not muted on another", async () => {
-    const { team, admin, anna } = await makeSquad();
-    const other = await makeSquad("Andre");
-    await joinTeam(anna.id, other.team.id);
-    await subscribe(anna.id, "anna");
-    await mute(anna.id, team.id, ["FINES"]);
-
-    await notify(other.team.id, [anna.id], other.admin.id, notice);
-    await notify(team.id, [anna.id], admin.id, notice);
-    await runAfter();
-    expect(push.sent).toHaveLength(1);
+    expect(push.sent.map((s) => s.payload.title)).toEqual(["Bøde", "Ny opgave", "Træner nævnte dig i chatten"]);
+    expect(await rowsFor(anna.id)).toHaveLength(3);
   });
 });
 
@@ -260,95 +242,44 @@ describe("the bell and the center", () => {
 });
 
 describe("saveNotificationSettings", () => {
-  it("mutes what is not ticked, on the team on screen only", async () => {
+  it("turns the chat off and on, on the team on screen only", async () => {
     const { team, anna } = await makeSquad();
     const other = await makeSquad("Andre");
     await joinTeam(anna.id, other.team.id);
     await signIn(anna);
-    expect(
-      await saveNotificationSettings(undefined, formData({ level: "ALL", on: ["MENTIONS", "FINES", "CHALLENGES", "TASKS", "REMINDERS", "ACTIVITIES", "COMMENTS"] })),
-    ).toEqual({
-      ok: true,
-      note: "Gemt.",
-    });
     const member = (teamId: string) => prisma.teamMember.findUniqueOrThrow({ where: { userId_teamId: { userId: anna.id, teamId } } });
-    expect((await member(team.id)).mutedPush).toEqual(["FEED", "CHAT"]);
+    expect(await saveNotificationSettings(undefined, formData({}))).toEqual({ ok: true, note: "Gemt." });
+    expect((await member(team.id)).mutedPush).toEqual(["CHAT"]);
     expect((await member(other.team.id)).mutedPush).toEqual([]);
-    expect(await notificationCenter(team.id, anna.id)).toMatchObject({ muted: ["FEED", "CHAT"], level: "ALL" });
+    expect((await notificationCenter(team.id, anna.id)).muted).toEqual(["CHAT"]);
+    expect(await saveNotificationSettings(undefined, formData({ on: "CHAT" }))).toEqual({ ok: true, note: "Gemt." });
+    expect((await member(team.id)).mutedPush).toEqual([]);
   });
 
-  it("keeps the level chosen, and the switches beneath it, on the team on screen only", async () => {
-    const { team, anna } = await makeSquad();
-    const other = await makeSquad("Andre");
-    await joinTeam(anna.id, other.team.id);
-    await signIn(anna);
-    expect(await saveNotificationSettings(undefined, formData({ level: "MENTIONS", on: ["MENTIONS", "FINES"] }))).toEqual({ ok: true, note: "Gemt." });
-    const member = (teamId: string) => prisma.teamMember.findUniqueOrThrow({ where: { userId_teamId: { userId: anna.id, teamId } } });
-    expect(await member(team.id)).toMatchObject({ pushLevel: "MENTIONS", mutedPush: ["CHALLENGES", "TASKS", "REMINDERS", "ACTIVITIES", "FEED", "COMMENTS", "CHAT"] });
-    expect(await member(other.team.id)).toMatchObject({ pushLevel: "ALL", mutedPush: [] });
-    expect((await notificationCenter(team.id, anna.id)).level).toBe("MENTIONS");
-    expect(await saveNotificationSettings(undefined, formData({ level: "NONE" }))).toEqual({ ok: true, note: "Gemt." });
-    expect((await member(team.id)).pushLevel).toBe("NONE");
-  });
-
-  it("refuses a level there is none of, or none at all", async () => {
+  it("refuses anything but the chat, which is all that can be turned off", async () => {
     const { team, anna } = await makeSquad();
     await signIn(anna);
-    expect(await saveNotificationSettings(undefined, formData({ level: "SOME", on: ["FINES"] }))).toEqual({ ok: false, error: "Prøv igen." });
-    expect(await saveNotificationSettings(undefined, formData({ on: ["FINES"] }))).toEqual({ ok: false, error: "Prøv igen." });
-    expect(await prisma.teamMember.findUniqueOrThrow({ where: { userId_teamId: { userId: anna.id, teamId: team.id } } })).toMatchObject({
-      pushLevel: "ALL",
-      mutedPush: [],
-    });
-  });
-
-  it("at 'Kun når jeg er tagget' pushes being tagged and what waits on the person, nothing else; at 'Ingenting' only the latter", async () => {
-    const { team, admin, anna, bo } = await makeSquad();
-    await Promise.all([subscribe(anna.id, "anna"), subscribe(bo.id, "bo")]);
-    await pushLevel(anna.id, team.id, "MENTIONS");
-    await pushLevel(bo.id, team.id, "NONE");
-    await notify(team.id, [anna.id, bo.id], admin.id, { category: "FEED", title: "Nyt opslag", body: "x", url: "/oversigt#feed" });
-    await runAfter();
-    expect(pushedTo()).toEqual([]);
-    await notify(team.id, [anna.id, bo.id], admin.id, { category: "MENTIONS", title: "Admin nævnte dig", body: "x", url: "/oversigt#feed" });
-    await runAfter();
-    expect(pushedTo()).toEqual(["anna"]);
-    push.sent.length = 0;
-    await notify(team.id, [anna.id, bo.id], admin.id, { category: "TASKS", title: "Tag over?", body: "x", url: "/opgaver", always: true });
-    await notify(team.id, [anna.id, bo.id], admin.id, { category: "TEAM", title: "Fra admin", body: "x", url: "/" });
-    await runAfter();
-    expect(pushedTo()).toEqual(["anna", "anna", "bo", "bo"]);
-    // The center shows everything whatever the level.
-    expect((await rowsFor(bo.id, team.id)).map((r) => r.title)).toEqual(["Nyt opslag", "Admin nævnte dig", "Tag over?", "Fra admin"]);
-  });
-
-  it("refuses a category there is none of, and TEAM, which cannot be muted", async () => {
-    const { team, anna } = await makeSquad();
-    await signIn(anna);
-    expect(await saveNotificationSettings(undefined, formData({ on: ["FINES", "NOPE"] }))).toEqual({ ok: false, error: "Prøv igen." });
-    expect(await saveNotificationSettings(undefined, formData({ on: "TEAM" }))).toEqual({ ok: false, error: "Prøv igen." });
+    for (const on of [["CHAT", "NOPE"], "TEAM", "FEED", "MENTIONS"]) {
+      expect(await saveNotificationSettings(undefined, formData({ on }))).toEqual({ ok: false, error: "Prøv igen." });
+    }
     expect((await prisma.teamMember.findUniqueOrThrow({ where: { userId_teamId: { userId: anna.id, teamId: team.id } } })).mutedPush).toEqual([]);
   });
 
-  it("muting the chat stops its push", async () => {
+  it("turning the chat off stops its push, on that team only", async () => {
     const { team, anna, bo } = await makeSquad();
+    const other = await makeSquad("Andre");
+    await joinTeam(anna.id, other.team.id);
     await Promise.all([subscribe(anna.id, "anna"), subscribe(bo.id, "bo")]);
     await mute(anna.id, team.id, ["CHAT"]);
     const treasurer = await prisma.teamMember.findFirstOrThrow({ where: { teamId: team.id, role: "TREASURER" } });
     await prisma.chatMessage.create({ data: { teamId: team.id, authorId: treasurer.userId, body: "Hej" } });
     await pushChat(team.id, team.name, treasurer.userId);
     expect(pushedTo()).toEqual(["bo"]);
-  });
 
-  it("only 'Alt' hears the chat", async () => {
-    const { team, anna, bo, admin } = await makeSquad();
-    await Promise.all([subscribe(anna.id, "anna"), subscribe(bo.id, "bo"), subscribe(admin.id, "admin")]);
-    await pushLevel(anna.id, team.id, "MENTIONS");
-    await pushLevel(bo.id, team.id, "NONE");
-    const treasurer = await prisma.teamMember.findFirstOrThrow({ where: { teamId: team.id, role: "TREASURER" } });
-    await prisma.chatMessage.create({ data: { teamId: team.id, authorId: treasurer.userId, body: "Hej" } });
-    await pushChat(team.id, team.name, treasurer.userId);
-    expect(pushedTo()).toEqual(["admin"]);
+    push.sent.length = 0;
+    await prisma.chatMessage.create({ data: { teamId: other.team.id, authorId: other.admin.id, body: "Hej" } });
+    await pushChat(other.team.id, other.team.name, other.admin.id);
+    expect(pushedTo()).toEqual(["anna"]);
   });
 });
 
@@ -388,10 +319,9 @@ describe("the daily job", () => {
   const call = () =>
     dailyJob(new Request("http://localhost/api/cron/daily", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
 
-  it("puts reminders under the bell, pushes them unless muted, and forgets notifications past KEEP_DAYS", async () => {
+  it("puts reminders under the bell, pushes them, and forgets notifications past KEEP_DAYS", async () => {
     const { team, admin, anna, bo } = await makeSquad();
     await Promise.all([subscribe(anna.id, "anna"), subscribe(bo.id, "bo")]);
-    await mute(bo.id, team.id, ["REMINDERS"]);
     const task = await prisma.task.create({
       data: {
         teamId: team.id,
@@ -404,7 +334,7 @@ describe("the daily job", () => {
     await prisma.notification.update({ where: { id: old!.id }, data: { updatedAt: new Date(Date.now() - (KEEP_DAYS + 1) * 24 * 60 * 60 * 1000) } });
 
     expect((await call()).status).toBe(200);
-    expect(pushedTo()).toEqual(["anna"]);
+    expect(pushedTo()).toEqual(["anna", "bo"]);
     const rows = await prisma.notification.findMany({ select: { userId: true, category: true, taskId: true } });
     expect(rows.sort((a, b) => a.userId.localeCompare(b.userId))).toEqual(
       [anna.id, bo.id].sort().map((userId) => ({ userId, category: "REMINDERS", taskId: task.id })),

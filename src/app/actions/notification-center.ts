@@ -5,7 +5,7 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { field } from "@/lib/form";
 import { teamDb } from "@/lib/team-db";
 import { markRead } from "@/lib/notifications";
-import { levelFromForm, mutedFromForm } from "@/lib/notification-categories";
+import { mutedFromForm } from "@/lib/notification-categories";
 
 /*
  * The notification center (the bell beside the chat). Everything here is about one's own
@@ -39,15 +39,14 @@ export async function readAllNotifications(): Promise<ActionResult> {
 }
 
 /**
- * The settings tab: how much pushes on this team (`level`: everything, only being tagged,
- * nothing), and under everything which categories. Each switch is a checkbox named `on`;
- * what is not ticked is muted. The center shows everything either way.
+ * The settings tab: whether the chat pushes on this team — the one thing that can be
+ * turned off. Its switch is a checkbox named `on`; not ticked, the chat is muted. Being
+ * tagged pushes either way, and the center shows everything.
  */
 export async function saveNotificationSettings(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requireTeamUser();
   const muted = mutedFromForm(formData);
-  const level = levelFromForm(formData);
-  if (!muted || !level) return fail("Prøv igen.");
-  await teamDb(user.teamId).teamMember.updateMany({ where: { userId: user.id }, data: { mutedPush: muted, pushLevel: level } });
+  if (!muted) return fail("Prøv igen.");
+  await teamDb(user.teamId).teamMember.updateMany({ where: { userId: user.id }, data: { mutedPush: muted } });
   return ok("Gemt.");
 }

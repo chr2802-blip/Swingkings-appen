@@ -571,6 +571,33 @@ test("the chat sends a message that a teammate sees", async ({ page, loginAs }) 
   expect(await db.chatMessage.count({ where: { authorId: anna.id } })).toBe(1);
 });
 
+test("typing @ in the chat offers teammates and @alle, and the tagged hear of it", async ({ page, loginAs }) => {
+  const { anna, bo, treasurer } = await squad();
+  await loginAs(anna);
+  await page.goto("/chat");
+  const box = page.getByRole("textbox", { name: "Besked" });
+  await box.fill("@b");
+  const offered = page.getByRole("listbox", { name: "Tag en holdkammerat" }).getByRole("option");
+  await expect(offered).toHaveCount(1);
+  await expect(offered).toHaveAccessibleName("Bo");
+  await offered.click();
+  await box.pressSequentially("og @al");
+  // "@alle" is offered after the names it could still become.
+  await expect(offered.last()).toHaveAccessibleName("@alle · hele holdet");
+  await offered.last().click();
+  await expect(box).toHaveValue("@Bo og @alle ");
+  await box.pressSequentially("træning kl. 18");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(box).toHaveValue("");
+
+  const message = page.getByRole("listitem").filter({ hasText: "træning kl. 18" });
+  await expect(message.getByRole("link", { name: "@Bo" })).toHaveAttribute("href", `/spiller/${bo.id}`);
+  await expect(message.getByText("@alle", { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => (await db.notification.findMany({ where: { userId: treasurer.id }, select: { category: true, title: true } })))
+    .toEqual([{ category: "MENTIONS", title: "Anna nævnte dig i chatten" }]);
+});
+
 test("the chat's message box goes down with the tab bar, leaving no empty strip under it", async ({ page, loginAs }) => {
   const { team, anna, bo } = await squad();
   await db.chatMessage.createMany({
