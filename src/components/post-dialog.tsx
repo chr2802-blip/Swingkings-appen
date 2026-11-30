@@ -7,6 +7,7 @@ import { Button, Field, Input, Textarea } from "@/components/ui";
 import { MenuTrigger } from "@/components/action-menu";
 import { MultiPhotoField } from "@/components/multi-photo-field";
 import { PlayerSelect } from "@/components/player-select";
+import { MentionTextarea } from "@/components/mention-picker";
 import { createPost } from "@/app/actions/social";
 import { MAX_POLL_OPTIONS, MAX_POST_PHOTOS } from "@/lib/polls";
 
@@ -17,7 +18,7 @@ type Member = { userId: string; name: string; photoId: string | null; shirtNumbe
  * typed, or ticked on the team's roster. Anonymity is chosen here and cannot be changed
  * afterwards, which the form says.
  */
-export function PostDialog({ members }: { members: Member[] }) {
+export function PostDialog({ members, viewerId }: { members: Member[]; viewerId?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -27,7 +28,7 @@ export function PostDialog({ members }: { members: Member[] }) {
       <Modal open={open} onClose={() => setOpen(false)} title="Del med holdet">
         {open && (
           <DialogForm action={createPost} submitLabel="Del" onDone={() => setOpen(false)} onCancel={() => setOpen(false)}>
-            <PostFields members={members} />
+            <PostFields members={members} viewerId={viewerId} />
           </DialogForm>
         )}
       </Modal>
@@ -36,10 +37,11 @@ export function PostDialog({ members }: { members: Member[] }) {
 }
 
 /**
- * The post's own fields. Without `members` (a club post, shown to several teams) a poll's
- * answers are only typed.
+ * The post's own fields. Teammates are tagged in the text ("@Anna") as in a comment. What
+ * a poll asks is written in the text too. Without `members` (a club post, shown to several
+ * teams) nobody is tagged and a poll's answers are only typed.
  */
-export function PostFields({ members }: { members: Member[] | null }) {
+export function PostFields({ members, viewerId }: { members: Member[] | null; viewerId?: string }) {
   const [withPoll, setWithPoll] = useState(false);
   const [kind, setKind] = useState<"custom" | "players">("custom");
   const [options, setOptions] = useState(["", ""]);
@@ -49,15 +51,25 @@ export function PostFields({ members }: { members: Member[] | null }) {
     <>
       <MultiPhotoField max={MAX_POST_PHOTOS} />
       <Field label="Tekst" htmlFor="body">
-        <Textarea id="body" name="body" rows={3} maxLength={4000} placeholder="Hvad skete der?" />
+        {members ? (
+          <MentionTextarea
+            id="body"
+            name="body"
+            members={members}
+            viewerId={viewerId}
+            rows={3}
+            maxLength={4000}
+            placeholder={withPoll ? "Hvad skal I stemme om? (@ for at tagge)" : "Hvad skete der? (@ for at tagge)"}
+          />
+        ) : (
+          <Textarea id="body" name="body" rows={3} maxLength={4000} placeholder={withPoll ? "Hvad skal I stemme om?" : "Hvad skete der?"} />
+        )}
       </Field>
       {withPoll ? (
         <section aria-label="Afstemning" className="space-y-4 rounded-2xl border border-slate-200 p-4">
           <input type="hidden" name="withPoll" value="on" />
           <input type="hidden" name="pollKind" value={kind} />
-          <Field label="Spørgsmål" htmlFor="pollQuestion">
-            <Input id="pollQuestion" name="pollQuestion" maxLength={200} placeholder="Fx hvem var dagens bedste?" required />
-          </Field>
+          <p className="text-xs text-slate-500">Skriv i teksten ovenfor, hvad der stemmes om.</p>
           <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-medium">Svarmuligheder</legend>
             {members && (

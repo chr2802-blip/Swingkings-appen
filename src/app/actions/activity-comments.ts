@@ -77,8 +77,10 @@ export async function addActivityComment(_prev: ActionResult, formData: FormData
   const tagged = mentionedIds(text.data, roster).filter((id) => !answered.includes(id));
   const about = { category: "COMMENTS", url, tag, matchId: match.id } as const;
   // On a club activity the one answered may be on another of its teams: each hears it on their own.
-  await notifyAcross(teamsOf(match), answered, user.id, { ...about, title: `${user.name} svarede på din kommentar · ${name}`, body: preview });
-  await notify(user.teamId, tagged, user.id, { ...about, title: `${user.name} nævnte dig · ${name}`, body: preview });
+  // Being answered or tagged is MENTIONS: what reaches somebody who only wants to hear when tagged.
+  const mention = { ...about, category: "MENTIONS" } as const;
+  await notifyAcross(teamsOf(match), answered, user.id, { ...mention, title: `${user.name} svarede på din kommentar · ${name}`, body: preview });
+  await notify(user.teamId, tagged, user.id, { ...mention, title: `${user.name} nævnte dig · ${name}`, body: preview });
   // A club activity is shared with whole clubs of people: only those answered or tagged hear of a comment.
   if (match.teamId) {
     const rest = roster.map((m) => m.userId).filter((id) => !answered.includes(id) && !tagged.includes(id));

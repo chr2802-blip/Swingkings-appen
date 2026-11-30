@@ -9,7 +9,7 @@ import { PUSH_PAUSE_MS, chatSummary, chatText, commentSummary, isActive, latest,
  * Grouped notifications for the team chat and the comments on a post. The rules and the
  * wording are in `src/lib/push-summary.ts`; this reads who has seen what and sends. It
  * all runs after the response, like `notify` (`src/lib/notifications.ts`), and only with VAPID keys.
- * Somebody who muted the chat (or comments) on the team in the notification center hears nothing.
+ * Somebody who turned the chat off on the team in the notification center hears nothing of it.
  */
 
 /** The most unread messages one notification counts; past it, it says "99+". */
@@ -98,7 +98,7 @@ export async function pushComments(postId: string, commenterId: string, now: Dat
   // A club post's author is asked on their own team among those it is shown to: the first they joined.
   const teamIds = post.teamId ? [post.teamId] : post.teams.map((t) => t.teamId);
   const member = await prisma.teamMember.findFirst({
-    where: { teamId: { in: teamIds }, userId: post.authorId, NOT: { mutedPush: { has: "COMMENTS" } }, user: { pushSubscriptions: { some: {} } } },
+    where: { teamId: { in: teamIds }, userId: post.authorId, user: { pushSubscriptions: { some: {} } } },
     orderBy: [{ createdAt: "asc" }, { teamId: "asc" }],
     select: { feedSeenAt: true },
   });

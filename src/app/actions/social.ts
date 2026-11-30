@@ -55,6 +55,18 @@ export async function sendChatMessage(_prev: ActionResult, formData: FormData): 
   });
   announce(user.teamId, CHAT_POSTED);
 
+  // Those tagged ("@Anna", "@alle") hear of it even with the chat's push turned off. On the
+  // phone it shares the chat's tag, so the chat's own push, if it comes, takes its place.
+  if (text.data) {
+    const tagged = mentionedIds(text.data, await teamRoster(user.teamId));
+    await notify(user.teamId, tagged, user.id, {
+      category: "MENTIONS",
+      title: `${user.name} nævnte dig i chatten`,
+      body: text.data.slice(0, 140),
+      url: "/chat",
+      tag: `chat-${user.teamId}`,
+    });
+  }
   // Grouped: one buzz, then quiet updates ("7 nye beskeder") — `src/lib/grouped-push.ts`.
   notifyChatLater(user.teamId, user.teamName, user.id);
   revalidatePath("/chat");
@@ -109,7 +121,6 @@ export async function createPost(_prev: ActionResult, formData: FormData): Promi
             poll: {
               create: {
                 teamId: user.teamId,
-                question: poll.question,
                 anonymous: poll.anonymous,
                 multipleChoice: poll.multipleChoice,
                 hideResults: poll.hideResults,
@@ -122,21 +133,29 @@ export async function createPost(_prev: ActionResult, formData: FormData): Promi
         : {}),
     },
   });
-  const members = await db.teamMember.findMany({ select: { userId: true } });
+  // Those tagged in the words hear it as being tagged; everybody else as a new post.
+  const roster = await teamRoster(user.teamId);
+  const tagged = text.data ? mentionedIds(text.data, roster) : [];
+  const preview = text.data?.slice(0, 140) ?? (photos.photoIds.length > 1 ? `📷 ${photos.photoIds.length} nye billeder` : "📷 Nyt billede");
+  await notify(user.teamId, tagged, user.id, {
+    category: "MENTIONS",
+    postId: post.id,
+    title: `${user.name} nævnte dig i et opslag`,
+    body: preview,
+    url: "/oversigt#feed",
+  });
   await notify(
     user.teamId,
-    members.map((m) => m.userId),
+    roster.map((m) => m.userId).filter((id) => !tagged.includes(id)),
     user.id,
-    poll
-      ? { category: "FEED", postId: post.id, title: `${user.name} har lavet en afstemning 🗳️`, body: poll.question, url: "/oversigt#feed", tag: "feed" }
-      : {
-          category: "FEED",
-          postId: post.id,
-          title: `${user.name} delte i feedet`,
-          body: text.data?.slice(0, 140) ?? (photos.photoIds.length > 1 ? `📷 ${photos.photoIds.length} nye billeder` : "📷 Nyt billede"),
-          url: "/oversigt#feed",
-          tag: "feed",
-        },
+    {
+      category: "FEED",
+      postId: post.id,
+      title: poll ? `${user.name} har lavet en afstemning 🗳️` : `${user.name} delte i feedet`,
+      body: preview,
+      url: "/oversigt#feed",
+      tag: "feed",
+    },
   );
   announce(user.teamId, FEED_CHANGED);
   revalidatePath("/oversigt");
@@ -183,6 +202,7 @@ export async function editPost(_prev: ActionResult, formData: FormData): Promise
     teams: SHARED_WITH,
     photos: { select: { photoId: true } },
     poll: { select: { id: true } },
+    body: true,
   });
   if (!post) return fail("Opslaget findes ikke.");
   if (!canChangePost(user, user.teamId, post)) return fail("Det er ikke dit opslag.");
@@ -201,6 +221,19 @@ export async function editPost(_prev: ActionResult, formData: FormData): Promise
   ]);
   // The pictures taken off belonged to this post and nothing else.
   await discardPhotosWhereFiled(before.filter((id) => !photos.photoIds.includes(id)));
+  // Whoever is tagged now and was not before hears of it; a club post tags nobody.
+  if (post.teamId && text.data) {
+    const roster = await teamRoster(post.teamId);
+    const earlier = post.body ? mentionedIds(post.body, roster) : [];
+    const tagged = mentionedIds(text.data, roster).filter((id) => !earlier.includes(id));
+    await notify(post.teamId, tagged, user.id, {
+      category: "MENTIONS",
+      postId: post.id,
+      title: `${user.name} nævnte dig i et opslag`,
+      body: text.data.slice(0, 140),
+      url: "/oversigt#feed",
+    });
+  }
   announceTo(teamsOf(post), FEED_CHANGED);
   revalidatePath("/oversigt");
   return ok();
@@ -260,7 +293,7 @@ export async function closePoll(_prev: ActionResult, formData: FormData): Promis
   const poll = await pollSeenBy(user.teamId, field(formData, "pollId"), {
     id: true,
     closedAt: true,
-    post: { select: { authorId: true, clubId: true, teamId: true, teams: SHARED_WITH } },
+    post: { select: { body: true, authorId: true, clubId: true, teamId: true, teams: SHARED_WITH } },
   });
   if (!poll) return fail("Afstemningen findes ikke.");
   if (!canChangePost(user, user.teamId, poll.post)) return fail("Det er ikke din afstemning.");
@@ -282,7 +315,7 @@ export async function showPollResults(_prev: ActionResult, formData: FormData): 
     postId: true,
     question: true,
     hideResults: true,
-    post: { select: { authorId: true, clubId: true, teamId: true, teams: SHARED_WITH } },
+    post: { select: { body: true, authorId: true, clubId: true, teamId: true, teams: SHARED_WITH } },
   });
   if (!poll) return fail("Afstemningen findes ikke.");
   if (!canChangePost(user, user.teamId, poll.post)) return fail("Det er ikke din afstemning.");
@@ -295,7 +328,7 @@ export async function showPollResults(_prev: ActionResult, formData: FormData): 
       category: "FEED",
       postId: poll.postId,
       title: "Resultatet er offentliggjort 🗳️",
-      body: poll.question,
+      body: poll.question ?? poll.post.body?.slice(0, 140) ?? "",
       url: "/oversigt#feed",
       tag: "feed",
     });
@@ -344,7 +377,8 @@ export async function addComment(_prev: ActionResult, formData: FormData): Promi
   // this team's roster, so nobody on another team can be tagged.
   const answered = replyTo && thread ? [replyTo.authorId, thread.authorId] : [];
   const tagged = mentionedIds(text.data, await teamRoster(user.teamId)).filter((id) => !answered.includes(id));
-  const about = { category: "COMMENTS", url: "/oversigt#feed", postId: post.id } as const;
+  // Being answered or tagged is MENTIONS: what reaches somebody who only wants to hear when tagged.
+  const about = { category: "MENTIONS", url: "/oversigt#feed", postId: post.id } as const;
   // On a club post the one answered may be on another of its teams: each hears it on their own.
   const teamIds = teamsOf(post);
   await notifyAcross(teamIds, answered, user.id, { ...about, title: `${user.name} svarede på din kommentar`, body: preview });

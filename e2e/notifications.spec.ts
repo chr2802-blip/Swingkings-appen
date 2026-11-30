@@ -39,7 +39,7 @@ test("the bell counts what is new, opens the center, and what is opened is read"
   await expect.poll(() => db.notification.count({ where: { userId: anna.id, readAt: null } })).toBe(0);
 });
 
-test("the settings tab turns a category's push off, and says what always comes", async ({ page, loginAs }) => {
+test("the settings tab turns only the chat off, and says what always comes", async ({ page, loginAs }) => {
   const { team, anna } = await squad();
   await loginAs(anna);
   await page.goto("/oversigt");
@@ -50,20 +50,21 @@ test("the settings tab turns a category's push off, and says what always comes",
   await expect(center.getByText("Du har ingen notifikationer endnu.")).toBeVisible();
 
   await center.getByRole("tab", { name: "Indstillinger" }).click();
-  await expect(center.getByText(/Beskeder fra en admin.* får du altid/)).toBeVisible();
-  const feed = center.getByRole("switch", { name: /^Feed/ });
-  await expect(feed).toBeChecked();
-  await feed.uncheck();
+  await expect(center.getByText(/Du får altid besked, når du får en opgave, når nogen tagger dig, og når der kommer nye opslag/)).toBeVisible();
+  // The chat is the one switch there is.
+  await expect(center.getByRole("switch")).toHaveCount(1);
+  const chat = center.getByRole("switch", { name: /^Chat/ });
+  await expect(chat).toBeChecked();
+  await chat.uncheck();
   await center.getByRole("button", { name: "Gem" }).click();
   await expect(center.getByText("Gemt.")).toBeVisible();
   await expect
     .poll(async () => (await db.teamMember.findUniqueOrThrow({ where: { userId_teamId: { userId: anna.id, teamId: team.id } } })).mutedPush)
-    .toEqual(["FEED"]);
+    .toEqual(["CHAT"]);
 
   await page.keyboard.press("Escape");
   await expect(center).toBeHidden();
   await bell.click();
   await center.getByRole("tab", { name: "Indstillinger" }).click();
-  await expect(center.getByRole("switch", { name: /^Feed/ })).not.toBeChecked();
-  await expect(center.getByRole("switch", { name: /^Chat/ })).toBeChecked();
+  await expect(center.getByRole("switch", { name: /^Chat/ })).not.toBeChecked();
 });

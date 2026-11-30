@@ -1,31 +1,24 @@
 import type { NotificationCategory } from "@prisma/client";
 
 /**
- * What the notification center's settings offer: one switch per category, which turns
- * the push off on this team. The center shows everything whatever the switches say — so
- * nobody misses a fine because they muted it. Kept apart from `notifications.ts` so the
- * browser can import it.
+ * What the notification center's settings offer: one switch, for the chat. Everything
+ * else pushes — being given a job, being tagged, a new post, and the rest — and the center
+ * shows everything. Being tagged in the chat pushes even with the chat turned off. Kept
+ * apart from `notifications.ts` so the browser can import it.
  */
-export const PUSH_CATEGORIES: { value: Exclude<NotificationCategory, "TEAM">; label: string; hint: string }[] = [
-  { value: "FINES", label: "Bøder", hint: "Når du får en bøde, og når dine bøder er markeret betalt." },
-  { value: "CHALLENGES", label: "Udfordringer", hint: "Når en udfordring venter på dig, og når den er godkendt." },
-  { value: "TASKS", label: "Opgaver", hint: "Nye opgaver, og svar når du giver en opgave videre." },
-  { value: "REMINDERS", label: "Påmindelser", hint: "Når en af dine opgaver snart skal være klaret." },
-  { value: "ACTIVITIES", label: "Aktiviteter", hint: "Når en kamp eller træning bliver flyttet." },
-  { value: "FEED", label: "Feed", hint: "Nye opslag og afstemninger." },
-  { value: "COMMENTS", label: "Kommentarer", hint: "Kommentarer på dine opslag og på aktiviteter, svar til dig, og når nogen nævner dig." },
-  { value: "CHAT", label: "Chat", hint: "Nye beskeder i holdets chat. De står ikke under klokken." },
+export const PUSH_CATEGORIES: { value: "CHAT"; label: string; hint: string }[] = [
+  { value: "CHAT", label: "Chat", hint: "Nye beskeder i holdets chat. Bliver du tagget, får du den altid." },
 ];
 
-/** What no switch turns off, said under the switches. */
+/** What always comes, said above the switch. */
 export const ALWAYS_SENT =
-  "Beskeder fra en admin, ny sæson, betaling af bøder og spørgsmål om at overtage en opgave får du altid.";
+  "Du får altid besked, når du får en opgave, når nogen tagger dig, og når der kommer nye opslag — og om bøder, udfordringer og beskeder fra en admin.";
 
 const MUTABLE = new Set<string>(PUSH_CATEGORIES.map((c) => c.value));
 
 /**
- * The categories muted, from the settings form: every switch is a checkbox named `on`,
- * so what is not ticked is muted. Null when the form names a category there is none of.
+ * What is muted, from the settings form: the switch is a checkbox named `on`, so the chat
+ * is muted when it is not ticked. Null when the form names something that cannot be muted.
  */
 export function mutedFromForm(formData: FormData): NotificationCategory[] | null {
   const on = formData.getAll("on").map(String);
@@ -33,9 +26,13 @@ export function mutedFromForm(formData: FormData): NotificationCategory[] | null
   return PUSH_CATEGORIES.map((c) => c.value).filter((value) => !on.includes(value));
 }
 
-/** Whether a notice in `category` reaches the phone of somebody who muted `muted`. */
+/**
+ * Whether a notice in `category` reaches the phone of somebody who muted `muted`. Only
+ * what can be muted (the chat) is ever held back; a notice is never in it, so this is the
+ * guard should one ever be.
+ */
 export function pushes(category: NotificationCategory, muted: readonly NotificationCategory[], always = false) {
-  return always || category === "TEAM" || !muted.includes(category);
+  return always || !MUTABLE.has(category) || !muted.includes(category);
 }
 
 /** The bell's count: "99+" past that. */

@@ -15,14 +15,13 @@ describe("readPollForm", () => {
 
   it("reads typed answers, cleaned, with the choices fixed when it is made", () => {
     const read = readPollForm(
-      formData({ withPoll: "on", pollQuestion: "Hvornår?", pollOption: [" Fredag ", "", "Lørdag"], pollAnonymous: "on", pollHideResults: "on" }),
+      formData({ withPoll: "on", body: "Hvornår?", pollOption: [" Fredag ", "", "Lørdag"], pollAnonymous: "on", pollHideResults: "on" }),
       roster,
       now,
     );
     expect(read).toEqual({
       ok: true,
       poll: {
-        question: "Hvornår?",
         anonymous: true,
         multipleChoice: false,
         hideResults: true,
@@ -38,7 +37,7 @@ describe("readPollForm", () => {
 
   it("takes the players ticked on the roster, and refuses one who is not on it", () => {
     const picked = readPollForm(
-      formData({ withPoll: "on", pollQuestion: "Kampens spiller", pollKind: "players", pollPickPlayers: "on", pollPlayerId: ["anna", "bo"] }),
+      formData({ withPoll: "on", body: "Kampens spiller", pollKind: "players", pollPickPlayers: "on", pollPlayerId: ["anna", "bo"] }),
       roster,
       now,
     );
@@ -47,32 +46,32 @@ describe("readPollForm", () => {
       { text: "Bo", playerId: "bo" },
     ]);
     expect(
-      readPollForm(formData({ withPoll: "on", pollQuestion: "?", pollKind: "players", pollPickPlayers: "on", pollPlayerId: ["anna", "fremmed"] }), roster, now),
+      readPollForm(formData({ withPoll: "on", body: "?", pollKind: "players", pollPickPlayers: "on", pollPlayerId: ["anna", "fremmed"] }), roster, now),
     ).toEqual({ ok: false, error: "Spilleren er ikke på holdet." });
   });
 
   it("takes only typed answers on a club post, and names no match there", () => {
-    expect(readPollForm(formData({ withPoll: "on", pollQuestion: "?", pollKind: "players" }), null, now)).toEqual({
+    expect(readPollForm(formData({ withPoll: "on", body: "?", pollKind: "players" }), null, now)).toEqual({
       ok: false,
       error: "En klubafstemning har skrevne svar.",
     });
-    const club = readPollForm(formData({ withPoll: "on", pollQuestion: "?", pollOption: ["Ja", "Nej"], pollMatchId: "kamp" }), null, now);
+    const club = readPollForm(formData({ withPoll: "on", body: "?", pollOption: ["Ja", "Nej"], pollMatchId: "kamp" }), null, now);
     expect(club.ok && club.poll?.matchId).toBeNull();
-    const team = readPollForm(formData({ withPoll: "on", pollQuestion: "?", pollOption: ["Ja", "Nej"], pollMatchId: "kamp" }), roster, now);
+    const team = readPollForm(formData({ withPoll: "on", body: "?", pollOption: ["Ja", "Nej"], pollMatchId: "kamp" }), roster, now);
     expect(team.ok && team.poll?.matchId).toBe("kamp");
   });
 
-  it("refuses too few answers and an end that has passed", () => {
-    expect(readPollForm(formData({ withPoll: "on", pollQuestion: "?", pollOption: ["Kun én"] }), roster, now)).toEqual({
+  it("refuses too few answers, an end that has passed and a poll with no words to say what it asks", () => {
+    expect(readPollForm(formData({ withPoll: "on", body: "?", pollOption: ["Kun én"] }), roster, now)).toEqual({
       ok: false,
       error: "En afstemning skal have mindst to svarmuligheder.",
     });
     expect(
-      readPollForm(formData({ withPoll: "on", pollQuestion: "?", pollOption: ["Ja", "Nej"], pollClosesAt: "2026-05-01T12:00" }), roster, now),
+      readPollForm(formData({ withPoll: "on", body: "?", pollOption: ["Ja", "Nej"], pollClosesAt: "2026-05-01T12:00" }), roster, now),
     ).toEqual({ ok: false, error: "Sluttidspunktet skal ligge ude i fremtiden." });
-    expect(readPollForm(formData({ withPoll: "on", pollQuestion: "", pollOption: ["Ja", "Nej"] }), roster, now)).toEqual({
+    expect(readPollForm(formData({ withPoll: "on", body: " ", pollOption: ["Ja", "Nej"] }), roster, now)).toEqual({
       ok: false,
-      error: "Skriv spørgsmålet til afstemningen.",
+      error: "Skriv i teksten, hvad der stemmes om.",
     });
   });
 });

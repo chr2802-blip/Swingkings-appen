@@ -76,7 +76,7 @@ export default async function ClubPage() {
               {posts.map((post) => (
                 <li key={post.id} className="px-4 py-3">
                   <p className="line-clamp-2 text-sm">
-                    {post.poll ? `🗳️ ${post.poll.question}` : (post.body ?? `📷 ${post._count.photos} billede${post._count.photos === 1 ? "" : "r"}`)}
+                    {post.poll ? `🗳️ ${post.poll.question ?? post.body ?? ""}` : (post.body ?? `📷 ${post._count.photos} billede${post._count.photos === 1 ? "" : "r"}`)}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
                     {post.author.name} · {stampLabel(post.createdAt)} · {post._count.teams} hold · {post._count.comments}{" "}

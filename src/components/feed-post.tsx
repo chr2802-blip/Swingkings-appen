@@ -10,6 +10,7 @@ import { PollView } from "@/components/poll-view";
 import { CommentsDrawer } from "@/components/comments-drawer";
 import type { CommentMember } from "@/components/comment-form";
 import { PostMenu, PostState } from "@/components/post-menu";
+import { MentionText } from "@/components/mention-text";
 
 export type FeedPost = Awaited<ReturnType<typeof feedPosts>>[number];
 
@@ -29,7 +30,7 @@ export function FeedPostCard({
   admin: boolean;
   /** The viewer administers the club of the team on screen: its posts are theirs to look after. */
   clubAdmin?: boolean;
-  /** The team, for tagging in comments. */
+  /** The team, for tagging in the post's words and in comments. */
   members: CommentMember[];
 }) {
   const reactors = reactorsOf(post.reactions);
@@ -72,10 +73,17 @@ export function FeedPostCard({
             canChange={post.author.id === viewerId || looksAfter}
             canPin={!club || clubAdmin}
             poll={post.poll}
+            members={club ? null : members}
+            viewerId={viewerId}
           />
         </div>
         {/* What the author wrote comes first, above pictures, poll, reactions and comments. */}
-        {post.body && <p className="px-4 pb-3 text-sm whitespace-pre-line">{post.body}</p>}
+        {post.body && (
+          <p className="px-4 pb-3 text-sm break-words whitespace-pre-line">
+            {/* Teammates tagged in a team's post link to their page; a club post tags nobody. */}
+            {club ? post.body : <MentionText body={post.body} members={members} />}
+          </p>
+        )}
         {post.photoIds.length > 0 && (
           <PhotoCarousel photoIds={post.photoIds} alt={post.body ?? `Billede fra ${post.author.name}`} />
         )}

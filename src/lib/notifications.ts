@@ -214,7 +214,7 @@ export type NotificationItem = {
   at: string;
 };
 
-/** The center: the newest notifications, the bell's count, and the categories muted. */
+/** The center: the newest notifications, the bell's count, and what is muted (the chat, or nothing). */
 export async function notificationCenter(teamId: string, userId: string) {
   const db = teamDb(teamId);
   const [rows, member, unseen] = await Promise.all([

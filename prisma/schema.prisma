@@ -86,10 +86,10 @@ enum ChallengeStatus {
 }
 
 /**
- * What a notification is about, for the notification center and the settings on it. A
- * person can turn push off per category (`TeamMember.mutedPush`); the center shows
- * everything regardless. TEAM (an admin's notices, a new season) cannot be turned off,
- * nor can a few single kinds that wait on the person (`always` in `src/lib/notifications.ts`).
+ * What a notification is about, for the notification center. Everything pushes; the only
+ * push a person can turn off is the chat's (`TeamMember.mutedPush` holding CHAT), which
+ * has no rows here. MENTIONS is being tagged ("@Anna", "@alle") in a post, a comment or
+ * the chat, or answered in a comment — it pushes even with the chat turned off.
  */
 enum NotificationCategory {
   FINES
@@ -101,6 +101,7 @@ enum NotificationCategory {
   COMMENTS
   CHAT
   TEAM
+  MENTIONS
 }
 
 model Team {
@@ -264,7 +265,8 @@ model TeamMember {
   kampklarName        String?
   /// When this person last opened the notification center; the bell counts what came after.
   notificationsSeenAt DateTime?
-  /// The categories this person gets no push for on this team. The center still shows them.
+  /// What this person gets no push for on this team: only the chat can be (CHAT); being tagged
+  /// in it still pushes. The center shows everything.
   mutedPush           NotificationCategory[] @default([])
   createdAt           DateTime               @default(now())
 
@@ -659,7 +661,8 @@ model Poll {
   teamId         String?
   clubId         String?
   postId         String    @unique
-  question       String
+  /// What is voted on, from before it was written in the post's own words; null since.
+  question       String?
   anonymous      Boolean   @default(false)
   multipleChoice Boolean   @default(false)
   /// The match a "kampens spiller" vote is about, if any.

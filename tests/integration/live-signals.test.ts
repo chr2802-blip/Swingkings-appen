@@ -102,7 +102,7 @@ describe("the feed", () => {
     await signIn(first.anna);
     const teamId = [first.team.id, second.team.id];
     expect(
-      await createClubPost(undefined, formData({ body: "Klubdag", teamId, withPoll: "on", pollQuestion: "Grill?", pollOption: ["Ja", "Nej"] })),
+      await createClubPost(undefined, formData({ body: "Klubdag", teamId, withPoll: "on", pollOption: ["Ja", "Nej"] })),
     ).toEqual({ ok: true });
     const both = [feedChanged(first.team.id), feedChanged(second.team.id)];
     const posted = await heard();

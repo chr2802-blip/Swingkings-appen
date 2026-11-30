@@ -1,30 +1,43 @@
 /**
- * Tagging a teammate in a comment: "@Bo" or "@Anna Hansen", written into the words
- * themselves. Nothing extra is stored — who is tagged is read from the words against
- * the team's roster, both when the comment is saved (to notify them) and when it is
- * shown (to make the name a link). A name only counts whole: "@Bob" does not tag Bo.
+ * Tagging a teammate in a post, a comment or the chat: "@Bo" or "@Anna Hansen", written
+ * into the words themselves — or "@alle", the whole team. Nothing extra is stored — who
+ * is tagged is read from the words against the team's roster, both when the words are
+ * saved (to notify them) and when they are shown (to make the name a link). A name only
+ * counts whole: "@Bob" does not tag Bo, "@allesammen" is nobody.
  */
 
 export type MentionMember = { userId: string; name: string };
 
-export type MentionSegment = { text: string; userId?: string };
+/** A tagged name (`userId`), the whole team (`everyone`), or plain words. */
+export type MentionSegment = { text: string; userId?: string; everyone?: true };
+
+/** What is written to tag the whole team. */
+export const EVERYONE = "alle";
 
 /** At most this many names are offered while typing. */
 export const MAX_SUGGESTIONS = 5;
 
 const WORD = /[\p{L}\p{N}]/u;
 
-/** The longest teammate whose name follows the "@" at `at`, as a whole word. */
-function memberAt(body: string, at: number, members: MentionMember[]): MentionMember | null {
+/** Whether `name` follows the "@" whose rest is `rest`, as a whole word. */
+function names(rest: string, name: string) {
+  if (!name || !rest.startsWith(name)) return false;
+  const next = rest.charAt(name.length);
+  return !next || !WORD.test(next);
+}
+
+/**
+ * The longest teammate whose name follows the "@" at `at`, as a whole word — or the whole
+ * team, for "@alle", unless a teammate's longer name begins with it ("@Alle Hansen").
+ */
+function memberAt(body: string, at: number, members: MentionMember[]): MentionMember | "everyone" | null {
   const rest = body.slice(at + 1).toLocaleLowerCase("da");
   let best: MentionMember | null = null;
   for (const member of members) {
-    const name = member.name.trim().toLocaleLowerCase("da");
-    if (!name || !rest.startsWith(name)) continue;
-    const next = rest.charAt(name.length);
-    if (next && WORD.test(next)) continue;
-    if (!best || name.length > best.name.trim().length) best = member;
+    if (!names(rest, member.name.trim().toLocaleLowerCase("da"))) continue;
+    if (!best || member.name.trim().length > best.name.trim().length) best = member;
   }
+  if (names(rest, EVERYONE) && (!best || best.name.trim().length <= EVERYONE.length)) return "everyone";
   return best;
 }
 
@@ -41,9 +54,9 @@ export function mentionSegments(body: string, members: MentionMember[]): Mention
     if (!startsTag(body, at)) continue;
     const member = memberAt(body, at, members);
     if (!member) continue;
-    const end = at + 1 + member.name.trim().length;
+    const end = at + 1 + (member === "everyone" ? EVERYONE.length : member.name.trim().length);
     if (at > plain) segments.push({ text: body.slice(plain, at) });
-    segments.push({ text: body.slice(at, end), userId: member.userId });
+    segments.push(member === "everyone" ? { text: body.slice(at, end), everyone: true } : { text: body.slice(at, end), userId: member.userId });
     plain = end;
     at = end - 1;
   }
@@ -51,10 +64,20 @@ export function mentionSegments(body: string, members: MentionMember[]): Mention
   return segments;
 }
 
-/** Everybody tagged in the words, each once, in the order they are first named. */
+/**
+ * Everybody tagged in the words, each once, in the order they are first named — and with
+ * "@alle", everybody on the roster after them.
+ */
 export function mentionedIds(body: string, members: MentionMember[]): string[] {
-  const ids = mentionSegments(body, members).flatMap((s) => (s.userId ? [s.userId] : []));
+  const segments = mentionSegments(body, members);
+  const ids = segments.flatMap((s) => (s.userId ? [s.userId] : []));
+  if (segments.some((s) => s.everyone)) ids.push(...members.map((m) => m.userId));
   return [...new Set(ids)];
+}
+
+/** Whether "@alle" is offered for what is being typed after the "@". */
+export function offersEveryone(query: string) {
+  return EVERYONE.startsWith(query.toLocaleLowerCase("da"));
 }
 
 /**

@@ -17,12 +17,25 @@ import { stampLabel } from "@/lib/time";
 import type { ChatItem, ChatPage, ChatQuote } from "@/lib/chat";
 import { quoteOf } from "@/lib/chat-quote";
 import { withLatest, withOlder, without } from "@/lib/chat-pages";
+import { MentionList, useMentionPicker, type MentionMember } from "@/components/mention-picker";
+import { MentionText } from "@/components/mention-text";
 
 /** Poll fast while the socket is not live, slowly while it is (the poll is then only a safety net). */
 const POLL_MS = 5_000;
 const LIVE_POLL_MS = 45_000;
 
-export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage; viewerId: string; canModerate: boolean }) {
+export function ChatRoom({
+  initial,
+  viewerId,
+  canModerate,
+  members,
+}: {
+  initial: ChatPage;
+  viewerId: string;
+  canModerate: boolean;
+  /** The team, for tagging ("@Anna", "@alle") in a message. */
+  members: MentionMember[];
+}) {
   const [page, setPage] = useState(initial);
   const messages = page.messages;
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -42,6 +55,7 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
   /** How far the page was from its bottom when older messages were asked for, to stay put when they land above. */
   const fromBottom = useRef<number | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const picker = useMentionPicker({ value: text, setValue: setText, members, excludeId: viewerId, input: box });
 
   // The box is as tall as its text (up to max-h-48, then it scrolls), and shrinks back when sent.
   useLayoutEffect(() => {
@@ -167,6 +181,7 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
       const result = await sendChatMessage(undefined, data);
       if (result?.ok) {
         setText("");
+        picker.reset();
         setReplyingTo(null);
         setPhotoIds([]);
         setError(null);
@@ -287,7 +302,11 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
                     {message.photoIds.length > 0 && (
                       <ChatPhotos photoIds={message.photoIds} onOpen={(index) => setViewing({ photoIds: message.photoIds, index })} />
                     )}
-                    {message.body && <p className="px-3.5 py-2 text-sm whitespace-pre-line">{message.body}</p>}
+                    {message.body && (
+                      <p className="px-3.5 py-2 text-sm break-words whitespace-pre-line">
+                        <MentionText body={message.body} members={members} onAccent={own} />
+                      </p>
+                    )}
                     {message.task && (
                       <Link
                         href={`/opgaver/${message.task.id}`}
@@ -312,6 +331,9 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
         onSubmit={send}
         className="app-composer sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] -mx-1 -mb-8 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg md:bottom-4 md:mb-0"
       >
+        {picker.open && (
+          <MentionList id="mentions-chat" suggestions={picker.suggestions} active={picker.active} onChoose={picker.choose} className="bottom-full mb-2" />
+        )}
         {(photoIds.length > 0 || uploading) && (
           <ul className="scrollbar-hidden mb-2 flex gap-2 overflow-x-auto pt-1" aria-label="Valgte billeder">
             {photoIds.map((id, index) => (
@@ -393,12 +415,17 @@ export function ChatRoom({ initial, viewerId, canModerate }: { initial: ChatPage
           <textarea
             ref={box}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => picker.track(e.currentTarget)}
+            onSelect={(e) => picker.setCaret(e.currentTarget.selectionStart ?? 0)}
+            onKeyDown={picker.onKeyDown}
             // Enter makes a new line; the arrow sends.
             rows={1}
             maxLength={4000}
-            placeholder="Skriv til holdet…"
+            placeholder="Skriv til holdet… (@ for at tagge)"
             aria-label="Besked"
+            autoComplete="off"
+            aria-autocomplete="list"
+            aria-controls={picker.open ? "mentions-chat" : undefined}
             className="max-h-48 min-h-11 flex-1 resize-none rounded-xl bg-slate-50 px-3 py-2.5 text-[15px] leading-snug outline-none focus:bg-white focus:ring-1 focus:ring-[var(--accent)]"
           />
           <button

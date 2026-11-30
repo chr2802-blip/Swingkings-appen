@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFormAction } from "@/components/use-form-action";
-import { Avatar } from "@/components/photo";
+import { MentionList, useMentionPicker, type MentionMember } from "@/components/mention-picker";
 import type { ActionResult } from "@/lib/action-result";
-import { activeMention, insertMention, suggestMembers, withReplyTag } from "@/lib/mentions";
+import { withReplyTag } from "@/lib/mentions";
 
 /** Who is being answered, when the comment is an answer: the comment and its writer. */
 export type ReplyTarget = { id: string; name: string };
 
-export type CommentMember = { userId: string; name: string; photoId: string | null };
+export type CommentMember = MentionMember;
 
 /**
  * The box to comment in, or to answer a comment in. Typing "@" offers the teammates
@@ -36,16 +36,14 @@ export function CommentForm({
   onSent?: () => void;
 }) {
   const [value, setValue] = useState("");
-  const [caret, setCaret] = useState(0);
-  const [highlight, setHighlight] = useState(0);
-  const [dismissed, setDismissed] = useState<number | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const picker = useMentionPicker({ value, setValue, members, excludeId: viewerId, input });
+  const { setCaret } = picker;
   const { state, pending, handleSubmit } = useFormAction(action, {
     onSuccess: () => {
       tagged.current = null;
       setValue("");
-      setCaret(0);
-      setDismissed(null);
+      picker.reset();
       onSent?.();
     },
   });
@@ -68,7 +66,7 @@ export function CommentForm({
       setCaret(next.length);
       return next;
     });
-  }, [replyTo]);
+  }, [replyTo, setCaret]);
 
   // The box is as tall as its lines (up to max-h-40, then it scrolls), and shrinks back when sent.
   useLayoutEffect(() => {
@@ -78,72 +76,12 @@ export function CommentForm({
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
 
-  const mention = activeMention(value, caret);
-  const suggestions = mention && mention.start !== dismissed ? suggestMembers(mention.query, members, viewerId) : [];
-  const open = suggestions.length > 0;
-  const active = Math.min(highlight, suggestions.length - 1);
   const listId = `mentions-${Object.values(fields).join("-")}`;
-
-  function track(element: HTMLTextAreaElement) {
-    setValue(element.value);
-    setCaret(element.selectionStart ?? element.value.length);
-    setHighlight(0);
-  }
-
-  function choose(member: CommentMember) {
-    if (!mention) return;
-    const next = insertMention(value, mention.start, caret, member.name);
-    setValue(next.value);
-    setCaret(next.caret);
-    requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.setSelectionRange(next.caret, next.caret);
-    });
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (!open) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setHighlight((active + step + suggestions.length) % suggestions.length);
-    } else if (event.key === "Enter" || event.key === "Tab") {
-      event.preventDefault();
-      choose(suggestions[active]!);
-    } else if (event.key === "Escape") {
-      // Closes the list, not the drawer around it.
-      event.preventDefault();
-      event.stopPropagation();
-      setDismissed(mention!.start);
-    }
-  }
 
   return (
     <form onSubmit={handleSubmit} className="relative space-y-1.5">
-      {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label="Tag en holdkammerat"
-          className="absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-2xl bg-white py-1 shadow-lg ring-1 ring-slate-200"
-        >
-          {suggestions.map((member, index) => (
-            <li
-              key={member.userId}
-              role="option"
-              aria-selected={index === active}
-              // Pressing must not take the focus from the box, or the caret is lost.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(member)}
-              className={`flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm ${index === active ? "bg-slate-100" : ""}`}
-            >
-              <span aria-hidden className="shrink-0">
-                <Avatar name={member.name} photoId={member.photoId} size="sm" />
-              </span>
-              <span>{member.name}</span>
-            </li>
-          ))}
-        </ul>
+      {picker.open && (
+        <MentionList id={listId} suggestions={picker.suggestions} active={picker.active} onChoose={picker.choose} className="bottom-full mb-2" />
       )}
       {replyTo && (
         <p className="flex items-center gap-2 px-1 text-xs text-slate-500">
@@ -170,11 +108,11 @@ export function CommentForm({
           aria-label={replyTo ? "Svar" : "Kommentar"}
           autoComplete="off"
           aria-autocomplete="list"
-          aria-controls={open ? listId : undefined}
+          aria-controls={picker.open ? listId : undefined}
           value={value}
-          onChange={(event) => track(event.currentTarget)}
+          onChange={(event) => picker.track(event.currentTarget)}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
-          onKeyDown={onKeyDown}
+          onKeyDown={picker.onKeyDown}
           className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-2xl bg-slate-50 px-3.5 py-2.5 text-[15px] leading-snug outline-none focus:bg-white focus:ring-1 focus:ring-[var(--accent)]"
           required
         />

@@ -148,7 +148,6 @@ export async function createClubPost(_prev: ActionResult, formData: FormData): P
             poll: {
               create: {
                 clubId: club.id,
-                question: poll.question,
                 anonymous: poll.anonymous,
                 multipleChoice: poll.multipleChoice,
                 hideResults: poll.hideResults,
@@ -165,7 +164,7 @@ export async function createClubPost(_prev: ActionResult, formData: FormData): P
     category: "FEED",
     postId: post.id,
     title: poll ? `${club.name} har lavet en afstemning 🗳️` : `Nyt fra ${club.name}`,
-    body: poll ? poll.question : (text.data?.slice(0, 140) ?? (photos.photoIds.length > 1 ? `📷 ${photos.photoIds.length} nye billeder` : "📷 Nyt billede")),
+    body: (text.data?.slice(0, 140) ?? (photos.photoIds.length > 1 ? `📷 ${photos.photoIds.length} nye billeder` : "📷 Nyt billede")),
     url: "/oversigt#feed",
     tag: "feed",
   });

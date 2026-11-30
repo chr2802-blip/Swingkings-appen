@@ -252,6 +252,7 @@ function List({
   );
 }
 
+/** What always comes, and the one switch there is: the chat. */
 function Settings({ muted, onSaved }: { muted: NotificationCategory[]; onSaved: (muted: NotificationCategory[]) => void }) {
   const { state, pending, handleSubmit } = useFormAction(saveNotificationSettings, {
     onSuccess: (form) => {
@@ -263,9 +264,7 @@ function Settings({ muted, onSaved }: { muted: NotificationCategory[]; onSaved: 
     <div className="space-y-5">
       <NotificationSetup />
       <form onSubmit={handleSubmit} className="space-y-4">
-        <p className="text-sm text-slate-600">
-          Vælg hvad der giver en notifikation på telefonen. Alt står stadig her under klokken.
-        </p>
+        <p className="text-sm text-slate-600">{ALWAYS_SENT} Alt står også her under klokken.</p>
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
           {PUSH_CATEGORIES.map((category) => (
             <li key={category.value}>
@@ -286,7 +285,6 @@ function Settings({ muted, onSaved }: { muted: NotificationCategory[]; onSaved: 
             </li>
           ))}
         </ul>
-        <p className="text-xs text-slate-500">{ALWAYS_SENT}</p>
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={pending}>
             {pending ? "Gemmer…" : "Gem"}

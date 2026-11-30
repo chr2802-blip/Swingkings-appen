@@ -39,8 +39,9 @@ export async function readAllNotifications(): Promise<ActionResult> {
 }
 
 /**
- * The settings tab: which categories push on this team. Each switch is a checkbox named
- * `on`; what is not ticked is muted. The center shows everything either way.
+ * The settings tab: whether the chat pushes on this team — the one thing that can be
+ * turned off. Its switch is a checkbox named `on`; not ticked, the chat is muted. Being
+ * tagged pushes either way, and the center shows everything.
  */
 export async function saveNotificationSettings(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requireTeamUser();

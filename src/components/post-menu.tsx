@@ -5,6 +5,7 @@ import { Modal, ModalBody, ModalFooter } from "@/components/modal";
 import { Button, Field, Textarea } from "@/components/ui";
 import { DialogForm } from "@/components/form-dialog";
 import { MultiPhotoField } from "@/components/multi-photo-field";
+import { MentionTextarea, type MentionMember } from "@/components/mention-picker";
 import { useFormAction } from "@/components/use-form-action";
 import { closePoll, deletePost, editPost, pinPost, showPollResults } from "@/app/actions/social";
 import { MAX_POST_PHOTOS } from "@/lib/polls";
@@ -42,6 +43,8 @@ export function PostMenu({
   canChange,
   canPin = true,
   poll,
+  members = null,
+  viewerId,
 }: {
   postId: string;
   body: string | null;
@@ -52,6 +55,9 @@ export function PostMenu({
   /** Everybody on the team pins the team's posts; a club post only its club's admins. */
   canPin?: boolean;
   poll: PollViewData | null;
+  /** The team, for tagging in the words when editing; null on a club post, which tags nobody. */
+  members?: MentionMember[] | null;
+  viewerId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -200,7 +206,11 @@ export function PostMenu({
               <input type="hidden" name="id" value={postId} />
               <MultiPhotoField max={MAX_POST_PHOTOS} initial={photoIds} />
               <Field label="Tekst" htmlFor={`body-${postId}`}>
-                <Textarea id={`body-${postId}`} name="body" rows={4} maxLength={4000} defaultValue={body ?? ""} />
+                {members ? (
+                  <MentionTextarea id={`body-${postId}`} name="body" members={members} viewerId={viewerId} rows={4} maxLength={4000} defaultValue={body ?? ""} />
+                ) : (
+                  <Textarea id={`body-${postId}`} name="body" rows={4} maxLength={4000} defaultValue={body ?? ""} />
+                )}
               </Field>
               {poll && <p className="text-xs text-slate-500">Afstemningen kan ikke ændres, når den først er delt.</p>}
             </DialogForm>
