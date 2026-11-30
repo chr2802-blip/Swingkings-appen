@@ -191,7 +191,8 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   team, left or not). Their own content and pictures go; fines they gave stand with
   `issuedById` null ("Slettet bruger"). `/privatliv` says what is kept — keep it true.
 - **Dates go through `src/lib/time.ts`** (Europe/Copenhagen). Tests run with `TZ=UTC`.
-- **Polls** live on a feed post. Rules are `src/lib/polls.ts`; writing a vote is `castVote`
+- **Polls** live on a feed post, and what is voted on is written in the post's own words
+  (`readPollForm` refuses a poll with none); `Poll.question` is only kept on older polls. Rules are `src/lib/polls.ts`; writing a vote is `castVote`
   (`src/lib/voting.ts`); what reaches the browser is built by `pollView` (`src/lib/feed.ts`).
   An anonymous poll's `PollVote` rows have `voterId` null and no timestamp, and who has voted
   is only in `PollBallot` — never add a column, log line or query that links the two, and
@@ -202,7 +203,9 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
 - **A feed post's pictures** are `PostPhoto` rows (up to `MAX_POST_PHOTOS`), read with
   `readPhotoChoices`.
 - **A feed post** is edited (`editPost`: words and pictures, never the poll) and deleted by
-  its author or `canAdministerTeam`; anybody on the team pins and unpins it (`pinPost`).
+  its author or `canAdministerTeam`. Teammates are tagged in a team post's words ("@Anna",
+  `src/lib/mentions.ts`, `MentionTextarea`) as in a comment: nothing is stored, the tagged
+  are told on `createPost`, and on `editPost` only those newly tagged; a club post tags nobody. anybody on the team pins and unpins it (`pinPost`).
   Pinned posts lead the first page of `feedPosts` and are not counted in its pages
   (`nextFeedCursor`). A single-choice poll is voted by pressing the answer; only a
   multiple-choice one has "Stem".
@@ -233,7 +236,10 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
 - **Notifications go through `notify`/`notifyEach`** (`src/lib/notifications.ts`), never
   `sendPushToUsers` directly: they write a `Notification` row per person (the notification
   center, the bell beside the chat) before the response, and push after it unless the person
-  muted that category on the team (`TeamMember.mutedPush`). Every notice names a `category`;
+  muted that category on the team (`TeamMember.mutedPush`), or chose less on the team
+  (`TeamMember.pushLevel`: ALL, MENTIONS — only being tagged or answered, the `MENTIONS`
+  category — or NONE; `pushes` in `src/lib/notification-categories.ts`, and the grouped chat
+  and comment pushes go only to ALL). Every notice names a `category`;
   `TEAM` and `always: true` (pay your fines, take over a task) cannot be muted. Link it to what
   it is about (`taskId`, `postId`, `matchId`, `challengeId`, `fineId`) so deleting that deletes
   it. The chat has no rows (its own count), only a mutable push. Comments on one's own post

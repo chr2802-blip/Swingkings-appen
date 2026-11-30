@@ -72,7 +72,7 @@ test("a poll hides its result until you have voted", async ({ page, loginAs }) =
   await openCreate(page, "Nyt opslag");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Tilføj afstemning" }).click();
-  await dialog.getByLabel("Spørgsmål").fill("Hvornår er der julefrokost?");
+  await dialog.getByLabel("Tekst").fill("Hvornår er der julefrokost?");
   await dialog.getByRole("textbox", { name: "Svar 1" }).fill("Fredag");
   await dialog.getByRole("textbox", { name: "Svar 2" }).fill("Lørdag");
   await dialog.getByRole("button", { name: "Del" }).click();
@@ -265,7 +265,7 @@ test("a poll made with its result hidden shows nothing until its maker shows the
   await openCreate(page, "Nyt opslag");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Tilføj afstemning" }).click();
-  await dialog.getByLabel("Spørgsmål").fill("Hvem er årets spiller?");
+  await dialog.getByLabel("Tekst").fill("Hvem er årets spiller?");
   await dialog.getByRole("textbox", { name: "Svar 1" }).fill("Anna");
   await dialog.getByRole("textbox", { name: "Svar 2" }).fill("Bo");
   await dialog.getByLabel(/Anonym/).check();
@@ -335,8 +335,10 @@ test("the author edits a post's words, an admin edits anybody's, and a teammate 
   await page.goto("/oversigt");
   await page.getByRole("button", { name: "Handlinger" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Rediger opslag" }).click();
-  await page.getByRole("dialog", { name: "Rediger opslag" }).getByLabel("Tekst").fill("Træning aflyst");
-  await page.getByRole("dialog", { name: "Rediger opslag" }).getByRole("button", { name: "Gem" }).click();
+  await edit.getByLabel("Tekst").fill("Træning aflyst");
+  await edit.getByRole("button", { name: "Gem" }).click();
+  // The box holds the words too: only once it has closed is the post's own text the one seen.
+  await expect(edit).toBeHidden();
   await expect(page.getByText("Træning aflyst")).toBeVisible();
   expect(await db.post.findUniqueOrThrow({ where: { id: post.id } })).toMatchObject({ body: "Træning aflyst", authorId: anna.id });
 });
@@ -422,6 +424,31 @@ test("typing @ in a comment offers teammates, and the tagged name links to their
   await expect(box).toHaveValue("");
 });
 
+test("typing @ in a new post offers teammates, the tagged hear of it, and the name links to their page", async ({ page, loginAs }) => {
+  const { anna, bo } = await squad();
+  await loginAs(bo);
+  await page.goto("/oversigt");
+  await openCreate(page, "Nyt opslag");
+  const dialog = page.getByRole("dialog");
+  const box = dialog.getByLabel("Tekst");
+  await box.fill("Flot mål @an");
+  const offered = dialog.getByRole("listbox", { name: "Tag en holdkammerat" }).getByRole("option");
+  await expect(offered).toHaveCount(1);
+  await expect(offered).toHaveAccessibleName("Anna");
+  await box.press("Enter");
+  await expect(box).toHaveValue("Flot mål @Anna ");
+  await expect(dialog.getByRole("listbox")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Del" }).click();
+  await expect(dialog).toBeHidden();
+
+  const post = page.getByText("Flot mål @Anna");
+  await expect(post).toBeVisible();
+  await expect(post.getByRole("link", { name: "@Anna" })).toHaveAttribute("href", `/spiller/${anna.id}`);
+  await expect
+    .poll(async () => (await db.notification.findMany({ where: { userId: anna.id }, select: { category: true, title: true } })))
+    .toEqual([{ category: "MENTIONS", title: "Bo nævnte dig i et opslag" }]);
+});
+
 test("a comment is answered from the drawer, and the answer sits under it", async ({ page, loginAs }) => {
   const { team, anna, bo } = await squad();
   const post = await db.post.create({ data: { teamId: team.id, authorId: anna.id, body: "Sejr 3-1!" } });
@@ -466,7 +493,7 @@ test("a poll's answers are ticked on the roster, with several answers allowed an
   await openCreate(page, "Nyt opslag");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Tilføj afstemning" }).click();
-  await dialog.getByLabel("Spørgsmål").fill("Hvem tager kage med?");
+  await dialog.getByLabel("Tekst").fill("Hvem tager kage med?");
   await dialog.getByRole("button", { name: "Vælg fra holdlisten" }).click();
   // The roster is the app's own drop-down, with the whole team ticked to start with.
   const players = dialog.getByRole("group", { name: "Svarmuligheder" }).getByLabel("Spillere");

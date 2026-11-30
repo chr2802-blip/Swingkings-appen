@@ -80,6 +80,17 @@ enum HandoverStatus {
   WITHDRAWN
 }
 
+/**
+ * How much reaches a person's phone on a team (`TeamMember.pushLevel`): ALL (what is not in
+ * `mutedPush`), MENTIONS (only being tagged or answered) or NONE. TEAM notices and the few
+ * `always` ones push whatever it says; the notification center shows everything.
+ */
+enum PushLevel {
+  ALL
+  MENTIONS
+  NONE
+}
+
 enum ChallengeStatus {
   PENDING
   SETTLED
@@ -90,6 +101,7 @@ enum ChallengeStatus {
  * person can turn push off per category (`TeamMember.mutedPush`); the center shows
  * everything regardless. TEAM (an admin's notices, a new season) cannot be turned off,
  * nor can a few single kinds that wait on the person (`always` in `src/lib/notifications.ts`).
+ * MENTIONS is being tagged ("@Anna") in a post or comment, or answered in one.
  */
 enum NotificationCategory {
   FINES
@@ -101,6 +113,7 @@ enum NotificationCategory {
   COMMENTS
   CHAT
   TEAM
+  MENTIONS
 }
 
 model Team {
@@ -266,6 +279,8 @@ model TeamMember {
   notificationsSeenAt DateTime?
   /// The categories this person gets no push for on this team. The center still shows them.
   mutedPush           NotificationCategory[] @default([])
+  /// How much of it pushes on this team: everything not muted, only being tagged, or nothing.
+  pushLevel           PushLevel              @default(ALL)
   createdAt           DateTime               @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -659,7 +674,8 @@ model Poll {
   teamId         String?
   clubId         String?
   postId         String    @unique
-  question       String
+  /// What is voted on, from before it was written in the post's own words; null since.
+  question       String?
   anonymous      Boolean   @default(false)
   multipleChoice Boolean   @default(false)
   /// The match a "kampens spiller" vote is about, if any.

@@ -26,7 +26,8 @@ export type PollOptionView = {
 
 export type PollViewData = {
   id: string;
-  question: string;
+  /** What is voted on, on a poll from before it was written in the post's words; else null. */
+  question: string | null;
   anonymous: boolean;
   multipleChoice: boolean;
   open: boolean;
@@ -99,7 +100,7 @@ export function PollView({ poll }: { poll: PollViewData }) {
   return (
     <div className="space-y-3 rounded-2xl bg-slate-50 p-4">
       <div className="space-y-1">
-        <p className="font-display text-lg leading-snug">{poll.question}</p>
+        {poll.question && <p className="font-display text-lg leading-snug">{poll.question}</p>}
         <div className="flex flex-wrap gap-1.5">
           {poll.anonymous && <Badge tone="accent">🔒 Anonym</Badge>}
           {poll.multipleChoice && <Badge>Flere svar</Badge>}

@@ -1,19 +1,27 @@
-import type { NotificationCategory } from "@prisma/client";
+import type { NotificationCategory, PushLevel } from "@prisma/client";
 
 /**
- * What the notification center's settings offer: one switch per category, which turns
- * the push off on this team. The center shows everything whatever the switches say — so
- * nobody misses a fine because they muted it. Kept apart from `notifications.ts` so the
+ * What the notification center's settings offer: first how much pushes on this team —
+ * everything, only being tagged, or nothing (`PUSH_LEVELS`) — and under "Alt" one switch
+ * per category, which turns that push off. The center shows everything whatever they say —
+ * so nobody misses a fine because they muted it. Kept apart from `notifications.ts` so the
  * browser can import it.
  */
+export const PUSH_LEVELS: { value: PushLevel; label: string; hint: string }[] = [
+  { value: "ALL", label: "Alt", hint: "Du vælger selv nedenfor, hvad der giver en notifikation." },
+  { value: "MENTIONS", label: "Kun når jeg er tagget", hint: "Når nogen nævner dig i et opslag eller en kommentar, eller svarer dig." },
+  { value: "NONE", label: "Ingenting", hint: "Ingen notifikationer på telefonen." },
+];
+
 export const PUSH_CATEGORIES: { value: Exclude<NotificationCategory, "TEAM">; label: string; hint: string }[] = [
+  { value: "MENTIONS", label: "Når jeg er tagget", hint: "Når nogen nævner dig i et opslag eller en kommentar, eller svarer dig." },
   { value: "FINES", label: "Bøder", hint: "Når du får en bøde, og når dine bøder er markeret betalt." },
   { value: "CHALLENGES", label: "Udfordringer", hint: "Når en udfordring venter på dig, og når den er godkendt." },
   { value: "TASKS", label: "Opgaver", hint: "Nye opgaver, og svar når du giver en opgave videre." },
   { value: "REMINDERS", label: "Påmindelser", hint: "Når en af dine opgaver snart skal være klaret." },
   { value: "ACTIVITIES", label: "Aktiviteter", hint: "Når en kamp eller træning bliver flyttet." },
   { value: "FEED", label: "Feed", hint: "Nye opslag og afstemninger." },
-  { value: "COMMENTS", label: "Kommentarer", hint: "Kommentarer på dine opslag og på aktiviteter, svar til dig, og når nogen nævner dig." },
+  { value: "COMMENTS", label: "Kommentarer", hint: "Kommentarer på dine opslag og på aktiviteter." },
   { value: "CHAT", label: "Chat", hint: "Nye beskeder i holdets chat. De står ikke under klokken." },
 ];
 
@@ -33,9 +41,23 @@ export function mutedFromForm(formData: FormData): NotificationCategory[] | null
   return PUSH_CATEGORIES.map((c) => c.value).filter((value) => !on.includes(value));
 }
 
-/** Whether a notice in `category` reaches the phone of somebody who muted `muted`. */
-export function pushes(category: NotificationCategory, muted: readonly NotificationCategory[], always = false) {
-  return always || category === "TEAM" || !muted.includes(category);
+const LEVELS = new Set<string>(PUSH_LEVELS.map((l) => l.value));
+
+/** The level chosen in the settings form (`level`), or null when it names none there is. */
+export function levelFromForm(formData: FormData): PushLevel | null {
+  const level = String(formData.get("level") ?? "");
+  return LEVELS.has(level) ? (level as PushLevel) : null;
+}
+
+/**
+ * Whether a notice in `category` reaches the phone of somebody who chose `level` and muted
+ * `muted`. TEAM and `always` notices push whatever they chose.
+ */
+export function pushes(category: NotificationCategory, muted: readonly NotificationCategory[], always = false, level: PushLevel = "ALL") {
+  if (always || category === "TEAM") return true;
+  if (level === "NONE") return false;
+  if (level === "MENTIONS") return category === "MENTIONS";
+  return !muted.includes(category);
 }
 
 /** The bell's count: "99+" past that. */

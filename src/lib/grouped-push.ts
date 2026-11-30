@@ -49,7 +49,7 @@ export function notifyChatLater(teamId: string, teamName: string, authorId: stri
 export async function pushChat(teamId: string, teamName: string, authorId: string, now: Date = new Date()) {
   const db = teamDb(teamId);
   const members = await db.teamMember.findMany({
-    where: { userId: { not: authorId }, NOT: { mutedPush: { has: "CHAT" } }, user: { pushSubscriptions: { some: {} } } },
+    where: { userId: { not: authorId }, pushLevel: "ALL", NOT: { mutedPush: { has: "CHAT" } }, user: { pushSubscriptions: { some: {} } } },
     select: { userId: true, chatSeenAt: true, createdAt: true },
   });
   const listening = members.filter((m) => !isActive(m.chatSeenAt, now));
@@ -98,7 +98,7 @@ export async function pushComments(postId: string, commenterId: string, now: Dat
   // A club post's author is asked on their own team among those it is shown to: the first they joined.
   const teamIds = post.teamId ? [post.teamId] : post.teams.map((t) => t.teamId);
   const member = await prisma.teamMember.findFirst({
-    where: { teamId: { in: teamIds }, userId: post.authorId, NOT: { mutedPush: { has: "COMMENTS" } }, user: { pushSubscriptions: { some: {} } } },
+    where: { teamId: { in: teamIds }, userId: post.authorId, pushLevel: "ALL", NOT: { mutedPush: { has: "COMMENTS" } }, user: { pushSubscriptions: { some: {} } } },
     orderBy: [{ createdAt: "asc" }, { teamId: "asc" }],
     select: { feedSeenAt: true },
   });

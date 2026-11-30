@@ -67,3 +67,39 @@ test("the settings tab turns a category's push off, and says what always comes",
   await expect(center.getByRole("switch", { name: /^Feed/ })).not.toBeChecked();
   await expect(center.getByRole("switch", { name: /^Chat/ })).toBeChecked();
 });
+
+test("the settings tab chooses everything, only being tagged, or nothing — and keeps the switches beneath", async ({ page, loginAs }) => {
+  const { team, anna } = await squad();
+  await loginAs(anna);
+  await page.goto("/oversigt");
+  const bell = page.getByRole("banner").getByRole("button", { name: "Notifikationer" });
+  await expect(bell).toHaveAttribute("data-hydrated", "true");
+  await bell.click();
+  const center = page.getByRole("dialog", { name: "Notifikationer" });
+  await center.getByRole("tab", { name: "Indstillinger" }).click();
+
+  await expect(center.getByRole("radio", { name: /^Alt/ })).toBeChecked();
+  await expect(center.getByRole("switch", { name: /^Feed/ })).toBeVisible();
+  await center.getByRole("switch", { name: /^Feed/ }).uncheck();
+  // Only being tagged: the switches step aside, but what they say is kept.
+  await center.getByRole("radio", { name: /^Kun når jeg er tagget/ }).check();
+  await expect(center.getByRole("switch", { name: /^Feed/ })).toBeHidden();
+  await center.getByRole("button", { name: "Gem" }).click();
+  await expect(center.getByText("Gemt.")).toBeVisible();
+  const member = () => db.teamMember.findUniqueOrThrow({ where: { userId_teamId: { userId: anna.id, teamId: team.id } } });
+  await expect.poll(async () => (await member()).pushLevel).toBe("MENTIONS");
+  expect((await member()).mutedPush).toEqual(["FEED"]);
+
+  await page.keyboard.press("Escape");
+  await expect(center).toBeHidden();
+  await bell.click();
+  await center.getByRole("tab", { name: "Indstillinger" }).click();
+  await expect(center.getByRole("radio", { name: /^Kun når jeg er tagget/ })).toBeChecked();
+  await center.getByRole("radio", { name: /^Ingenting/ }).check();
+  await center.getByRole("button", { name: "Gem" }).click();
+  await expect.poll(async () => (await member()).pushLevel).toBe("NONE");
+
+  await center.getByRole("radio", { name: /^Alt/ }).check();
+  await expect(center.getByRole("switch", { name: /^Feed/ })).not.toBeChecked();
+  await expect(center.getByRole("switch", { name: /^Når jeg er tagget/ })).toBeChecked();
+});

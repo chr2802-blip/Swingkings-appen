@@ -172,7 +172,7 @@ export async function feedPosts(
 
 type PollRow = {
   id: string;
-  question: string;
+  question: string | null;
   anonymous: boolean;
   multipleChoice: boolean;
   closesAt: Date | null;

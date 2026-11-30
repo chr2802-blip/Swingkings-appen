@@ -200,7 +200,7 @@ describe("a club post", () => {
     await signIn(setup.first.bo);
     expect(await addComment(undefined, formData({ postId: post.id, parentId: comment.id, body: "Fedt" }))).toEqual({ ok: true });
     expect(await react(undefined, formData({ target: "comment", id: comment.id, kind: "HEART", on: "on" }))).toEqual({ ok: true });
-    expect((await notices(setup.second.bo.id)).filter((n) => n.category === "COMMENTS")).toMatchObject([
+    expect((await notices(setup.second.bo.id)).filter((n) => n.category === "MENTIONS")).toMatchObject([
       { teamId: setup.second.team.id, title: `${setup.first.bo.name} svarede på din kommentar` },
     ]);
     const feed = await feedPosts(setup.first.team.id, { id: setup.first.bo.id, canAdminister: false });
@@ -259,9 +259,9 @@ describe("a club post", () => {
     const setup = await club();
     await signIn(setup.clubAdmin);
     expect(
-      await createClubPost(undefined, formData({ teamId: [setup.first.team.id, setup.second.team.id], withPoll: "on", pollQuestion: "Grill?", pollKind: "players" })),
+      await createClubPost(undefined, formData({ teamId: [setup.first.team.id, setup.second.team.id], body: "Grill?", withPoll: "on", pollKind: "players" })),
     ).toEqual({ ok: false, error: "En klubafstemning har skrevne svar." });
-    const post = await clubPost(setup, { body: "", withPoll: "on", pollQuestion: "Grill?", pollOption: ["Ja", "Nej"] });
+    const post = await clubPost(setup, { body: "Grill?", withPoll: "on", pollOption: ["Ja", "Nej"] });
     const poll = post.poll!;
     expect(poll).toMatchObject({ teamId: null, clubId: setup.club.id });
     const yes = poll.options.find((o) => o.text === "Ja")!.id;
@@ -362,8 +362,8 @@ describe("a club activity", () => {
       { teamId: setup.second.team.id, going: false },
     ]);
     // The one answered hears of it on his own team; nobody else on the club's teams is told of a comment.
-    expect((await notices(setup.first.bo.id)).filter((n) => n.category === "COMMENTS")).toMatchObject([{ teamId: setup.first.team.id }]);
-    expect((await notices(setup.first.admin.id)).filter((n) => n.category === "COMMENTS")).toHaveLength(0);
+    expect((await notices(setup.first.bo.id)).filter((n) => n.category === "MENTIONS")).toMatchObject([{ teamId: setup.first.team.id }]);
+    expect((await notices(setup.first.admin.id)).filter((n) => n.category === "COMMENTS" || n.category === "MENTIONS")).toHaveLength(0);
 
     for (const who of [setup.third.bo, setup.outside.bo]) {
       await signIn(who);

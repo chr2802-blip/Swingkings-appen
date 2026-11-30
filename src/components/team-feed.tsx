@@ -31,6 +31,7 @@ export async function TeamFeed({ user }: { user: TeamUser }) {
       <CreateMenu>
         <PostDialog
           members={roster.map((m) => ({ userId: m.userId, name: m.name, photoId: m.photoId, shirtNumber: m.shirtNumber }))}
+          viewerId={user.id}
         />
       </CreateMenu>
       {posts.length === 0 ? (

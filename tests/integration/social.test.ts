@@ -380,7 +380,7 @@ describe("feed posts", () => {
 
 describe("polls", () => {
   const pollForm = (fields: Record<string, string | string[]>) =>
-    formData({ withPoll: "on", pollQuestion: "Hvem var bedst?", ...fields });
+    formData({ withPoll: "on", body: "Hvem var bedst?", ...fields });
 
   it("makes a poll of typed answers, cleaned, and fixed as anonymous", async () => {
     const { team, anna } = await makeSquad();
@@ -439,9 +439,9 @@ describe("polls", () => {
       ok: false,
       error: "Kampen findes ikke.",
     });
-    expect(await createPost(undefined, pollForm({ pollQuestion: "", pollOption: ["A", "B"] }))).toEqual({
+    expect(await createPost(undefined, pollForm({ body: "", pollOption: ["A", "B"] }))).toEqual({
       ok: false,
-      error: "Skriv spørgsmålet til afstemningen.",
+      error: "Skriv i teksten, hvad der stemmes om.",
     });
     expect(await prisma.poll.count()).toBe(0);
   });

@@ -4,7 +4,6 @@ import { cleanOptions, MAX_POLL_OPTIONS } from "./polls";
 import { parseLocalDateTime } from "./time";
 
 const pollSchema = z.object({
-  pollQuestion: z.string().trim().min(1, "Skriv spørgsmålet til afstemningen.").max(200),
   pollKind: z.enum(["custom", "players"]).default("custom"),
   /** "on" when the players were picked from the roster; otherwise every player is an answer. */
   pollPickPlayers: z.enum(["on", "off"]).default("off"),
@@ -16,7 +15,6 @@ const pollSchema = z.object({
 });
 
 export type PollChoice = {
-  question: string;
   anonymous: boolean;
   multipleChoice: boolean;
   hideResults: boolean;
@@ -30,7 +28,8 @@ export type PollChoice = {
  * or players on the roster — the ones ticked (`pollPlayerId`), or all of them. `roster` is
  * null where players are no answer (a club post, shown to several teams): there only typed
  * answers are taken. Whether it is anonymous, and whether its result is hidden until shown
- * by hand, is fixed here. The match it names, if any, is the caller's to look up.
+ * by hand, is fixed here. The match it names, if any, is the caller's to look up. What is
+ * voted on is said in the post's own words (`body`), which a poll therefore needs.
  */
 export function readPollForm(
   formData: FormData,
@@ -38,6 +37,7 @@ export function readPollForm(
   now: Date = new Date(),
 ): { ok: true; poll: PollChoice | null } | { ok: false; error: string } {
   if (formData.get("withPoll") !== "on") return { ok: true, poll: null };
+  if (!String(formData.get("body") ?? "").trim()) return { ok: false, error: "Skriv i teksten, hvad der stemmes om." };
   const form = readForm(pollSchema, formData);
   if (!form.ok) return form;
   let options: { text: string; playerId: string | null }[];
@@ -64,7 +64,6 @@ export function readPollForm(
   return {
     ok: true,
     poll: {
-      question: form.fields.pollQuestion,
       anonymous: form.fields.pollAnonymous === "on",
       multipleChoice: form.fields.pollMultiple === "on",
       hideResults: form.fields.pollHideResults === "on",
