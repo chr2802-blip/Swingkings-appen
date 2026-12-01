@@ -93,7 +93,7 @@ const CHALLENGE_TONE: Record<ChallengeStatus, "amber" | "green"> = {
  * may. `data-fresh` (`challenge:<id>`): one just reported pulses here; the bare id is its
  * fines', once approved.
  */
-export function ChallengeRow({ challenge: c, finePriceKr }: { challenge: HistoryChallenge; finePriceKr: number }) {
+function ChallengeRow({ challenge: c, finePriceKr }: { challenge: HistoryChallenge; finePriceKr: number }) {
   return (
     <li data-fresh={`challenge:${c.id}`}>
       <FineSheet

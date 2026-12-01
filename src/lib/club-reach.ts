@@ -114,7 +114,7 @@ export async function notifyAcross(teamIds: string[], userIds: string[], actorId
 }
 
 /** Everybody on any of `teamIds`, each once. */
-export async function everybodyOn(teamIds: string[]): Promise<string[]> {
+async function everybodyOn(teamIds: string[]): Promise<string[]> {
   const rows = await prisma.teamMember.findMany({ where: { teamId: { in: teamIds } }, select: { userId: true } });
   return [...new Set(rows.map((row) => row.userId))];
 }

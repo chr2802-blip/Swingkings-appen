@@ -134,7 +134,7 @@ export type ActivityRef = { id: string; startsAt: Date; isHome?: boolean | null 
  * is, every automatic job goes on — one too many is deleted, one missing is found on
  * match day.
  */
-export function venuesFor(isHome: boolean | null | undefined): Venue[] {
+function venuesFor(isHome: boolean | null | undefined): Venue[] {
   if (isHome === true) return ["ALL", "HOME"];
   if (isHome === false) return ["ALL", "AWAY"];
   return ["ALL", "HOME", "AWAY"];

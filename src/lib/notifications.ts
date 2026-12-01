@@ -47,7 +47,7 @@ export const LIST_SIZE = 50;
  * Writes one notification per person (each their own words — an amount, their own page),
  * leaving out the actor, duplicates and anybody not on the team. Says whom to push.
  */
-export async function recordNotifications(
+async function recordNotifications(
   teamId: string,
   actorId: string | null,
   items: (Notice & { userId: string })[],
