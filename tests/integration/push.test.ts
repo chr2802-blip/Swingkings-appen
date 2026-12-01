@@ -26,7 +26,7 @@ import { PUSH_TIMEOUT_MS, sendPushToUsers } from "@/lib/push";
 import { notify } from "@/lib/notifications";
 import { removeSubscription, saveSubscription, sendTestPush } from "@/app/actions/push";
 import { GET as dailyJob } from "@/app/api/cron/daily/route";
-import { makeSquad, makeUser, signIn } from "../helpers/factories";
+import { joinTeam, makeSquad, makeUser, signIn } from "../helpers/factories";
 import { afterQueue, runAfter } from "../helpers/next-mocks";
 import { expectRedirectToLogin } from "../helpers/expect";
 
@@ -221,6 +221,40 @@ describe("the daily job", () => {
 
     // A second run the same day reminds nobody again.
     expect(await (await call("Bearer test-cron-secret")).json()).toMatchObject({ tasksDue: 0 });
+  });
+
+  it("reminds a person of each of their jobs, on every team, with one look-up of the devices for them all", async () => {
+    const { team, anna, bo } = await makeSquad();
+    const other = await makeSquad("Andet hold");
+    await joinTeam(anna.id, other.team.id);
+    await subscribe(anna.id, 1);
+    await subscribe(bo.id, 2);
+    const soon = new Date(Date.now() + 5 * 3_600_000);
+    const job = (teamId: string, title: string, userIds: string[]) =>
+      prisma.task.create({ data: { teamId, title, dueAt: soon, assignees: { create: userIds.map((userId) => ({ userId })) } } });
+    const wash = await job(team.id, "Tøjvask", [anna.id, bo.id]);
+    const balls = await job(team.id, "Bolde", [anna.id]);
+    const there = await job(other.team.id, "Kørsel", [anna.id]);
+
+    const lookups = vi.spyOn(prisma.pushSubscription, "findMany");
+    const body = await (await call("Bearer test-cron-secret")).json();
+    expect(body).toMatchObject({ tasksDue: 3, notificationsSent: 4 });
+    expect(lookups).toHaveBeenCalledTimes(1);
+    lookups.mockRestore();
+
+    const rows = await prisma.notification.findMany({ select: { teamId: true, userId: true, taskId: true } });
+    expect(rows.map((r) => `${r.userId === anna.id ? "anna" : "bo"}:${r.taskId}:${r.teamId === team.id ? "1" : "2"}`).sort()).toEqual(
+      [`anna:${wash.id}:1`, `anna:${balls.id}:1`, `anna:${there.id}:2`, `bo:${wash.id}:1`].sort(),
+    );
+    // Each push names its own job, and opens its own notification.
+    const payloads = push.sent.map((s) => JSON.parse(s.payload) as { title: string; tag: string; notificationId: string });
+    expect(payloads.map((p) => p.tag).sort()).toEqual([`task-${balls.id}`, `task-${there.id}`, `task-${wash.id}`, `task-${wash.id}`].sort());
+    const ids = new Set((await prisma.notification.findMany({ select: { id: true } })).map((n) => n.id));
+    expect(payloads.every((p) => ids.has(p.notificationId))).toBe(true);
+    const annas = await prisma.notification.findMany({ where: { userId: anna.id }, select: { id: true, taskId: true } });
+    for (const p of payloads.filter((p) => annas.some((n) => n.id === p.notificationId))) {
+      expect(p.tag).toBe(`task-${annas.find((n) => n.id === p.notificationId)!.taskId}`);
+    }
   });
 
   it("opens a reminded job on an activity in its sheet, over the activity's jobs", async () => {

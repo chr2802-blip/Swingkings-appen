@@ -9,6 +9,9 @@ const sent = vi.hoisted(() => [] as { to: string[]; title: string }[]);
 vi.mock("@/lib/push", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/push")>()),
   sendPushToUsers: async (to: string[], payload: { title: string }) => void sent.push({ to: [...to].sort(), title: payload.title }),
+  sendPushes: async (messages: { userId: string; payload: { title: string } }[]) => {
+    for (const { userId, payload } of messages) sent.push({ to: [userId], title: payload.title });
+  },
 }));
 
 beforeEach(() => {

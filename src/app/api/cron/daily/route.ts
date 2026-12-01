@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { presentsCronSecret } from "@/lib/cron-secret";
-import { clearOldNotifications, pushNotifications, recordNotifications } from "@/lib/notifications";
+import { clearOldNotifications, pushNotifications, recordTaskReminders } from "@/lib/notifications";
 import { syncTeamCalendar } from "@/lib/kampklar";
 import { clearOldPushPauses } from "@/lib/grouped-push";
 import { openTask, taskUrl } from "@/lib/tasks";
@@ -39,23 +39,29 @@ export async function GET(request: Request) {
     },
     select: { id: true, teamId: true, title: true, dueAt: true, matchId: true, assignees: { select: { userId: true } } },
   });
-  let sent = 0;
-  for (const task of due) {
-    const recorded = await recordNotifications(
-      task.teamId,
-      null,
-      task.assignees.map((a) => ({
-        userId: a.userId,
-        category: "REMINDERS" as const,
-        title: `Husk: ${task.title}`,
-        body: task.dueAt ? deadlineLabel(task.dueAt, now).text : "Opgaven venter på dig.",
-        url: taskUrl(task),
-        tag: `task-${task.id}`,
-        taskId: task.id,
-      })),
+  // One write per team and one round of pushes for them all, however many jobs are due.
+  const byTeam = new Map<string, typeof due>();
+  for (const task of due) byTeam.set(task.teamId, [...(byTeam.get(task.teamId) ?? []), task]);
+  const recorded = [];
+  for (const [teamId, tasks] of byTeam) {
+    recorded.push(
+      ...(await recordTaskReminders(
+        teamId,
+        tasks.flatMap((task) =>
+          task.assignees.map((a) => ({
+            userId: a.userId,
+            category: "REMINDERS" as const,
+            title: `Husk: ${task.title}`,
+            body: task.dueAt ? deadlineLabel(task.dueAt, now).text : "Opgaven venter på dig.",
+            url: taskUrl(task),
+            tag: `task-${task.id}`,
+            taskId: task.id,
+          })),
+        ),
+      )),
     );
-    sent += await pushNotifications(recorded);
   }
+  const sent = await pushNotifications(recorded);
   if (due.length) {
     await prisma.task.updateMany({ where: { id: { in: due.map((t) => t.id) } }, data: { lastNotifiedAt: now } });
   }
