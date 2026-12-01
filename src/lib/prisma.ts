@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { POOLER_WARNING, poolerWithoutPgbouncer } from "./database-url";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -6,6 +7,8 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 const SLOW_QUERY_MS = 100;
 
 function createClient() {
+  // Said once, when the client is made, rather than discovered as a query error later.
+  if (poolerWithoutPgbouncer(process.env.DATABASE_URL)) console.error(POOLER_WARNING);
   const timing = process.env.NODE_ENV === "production";
   const client = new PrismaClient(timing ? { log: [{ emit: "event", level: "query" }] } : undefined);
   if (!timing) return client;
