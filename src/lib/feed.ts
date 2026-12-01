@@ -111,7 +111,7 @@ export async function feedPosts(
         match: { select: { opponent: true, title: true, startsAt: true } },
         options: {
           orderBy: { position: "asc" },
-          select: { id: true, text: true, playerId: true, player: { select: { photoId: true } } },
+          select: { id: true, text: true, playerId: true, anonymousVotes: true, player: { select: { photoId: true } } },
         },
         votes: { select: { optionId: true, voterId: true, voter: person } },
         ballots: { select: { userId: true } },
@@ -180,8 +180,9 @@ type PollRow = {
   hideResults: boolean;
   resultsShownAt: Date | null;
   match: { opponent: string | null; title: string; startsAt: Date } | null;
-  options: { id: string; text: string; playerId: string | null; player: { photoId: string | null } | null }[];
-  votes: { optionId: string; voterId: string | null; voter: { id: string; name: string; photoId: string | null } | null }[];
+  options: { id: string; text: string; playerId: string | null; anonymousVotes: number; player: { photoId: string | null } | null }[];
+  /** A poll with names on; an anonymous poll has none, and counts on its options instead. */
+  votes: { optionId: string; voterId: string; voter: { id: string; name: string; photoId: string | null } }[];
   ballots: { userId: string }[];
 };
 
@@ -199,7 +200,7 @@ export function pollView(
   const canClose = authorId === viewer.id || viewer.canAdminister;
   const counts = tally(
     poll.options.map((o) => o.id),
-    poll.votes,
+    poll.anonymous ? poll.options.map((o) => ({ optionId: o.id, count: o.anonymousVotes })) : poll.votes,
     poll.ballots.length,
   );
   return {
@@ -230,7 +231,7 @@ export function pollView(
           leading: reveal && count.leading,
           voters:
             reveal && !poll.anonymous
-              ? poll.votes.filter((v) => v.optionId === option.id && v.voter).map((v) => v.voter!)
+              ? poll.votes.filter((v) => v.optionId === option.id).map((v) => v.voter)
               : [],
         };
       }),
@@ -240,13 +241,13 @@ export function pollView(
 
 /**
  * Everybody who has voted in a poll with names on, each once, by name — without what they
- * chose, so it may be shown to somebody who has not voted yet. An anonymous poll's votes
- * have no voter, and its ballots are never listed: a name appearing as a count goes up
- * would tell what was voted.
+ * chose, so it may be shown to somebody who has not voted yet. An anonymous poll has no
+ * vote rows, and its ballots are never listed: a name appearing as a count goes up would
+ * tell what was voted.
  */
 function whoVoted(votes: PollRow["votes"]) {
-  const voters = new Map<string, NonNullable<PollRow["votes"][number]["voter"]>>();
-  for (const vote of votes) if (vote.voter) voters.set(vote.voter.id, vote.voter);
+  const voters = new Map<string, PollRow["votes"][number]["voter"]>();
+  for (const vote of votes) voters.set(vote.voter.id, vote.voter);
   return [...voters.values()].sort((a, b) => a.name.localeCompare(b.name, "da") || a.id.localeCompare(b.id));
 }
 

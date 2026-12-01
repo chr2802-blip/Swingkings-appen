@@ -694,6 +694,13 @@ model PollOption {
   text     String
   playerId String?
   position Int
+  /**
+   * How many have chosen this answer in an anonymous poll, which keeps no `PollVote` rows at
+   * all. A ballot raises the chosen answers by one and every other answer of the poll by
+   * nothing, in one statement, so every row is written alike and none points at the choice.
+   * Always 0 in a poll with names on.
+   */
+  anonymousVotes Int @default(0)
 
   poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
   player User?      @relation("PollOptionPlayer", fields: [playerId], references: [id], onDelete: SetNull)
@@ -704,19 +711,19 @@ model PollOption {
 }
 
 /**
- * One vote for one option. In an anonymous poll `voterId` is null and the row has a
- * random id and no timestamp, so it cannot be traced back to a ballot. Reached through
- * its poll.
+ * One vote for one option in a poll with names on. An anonymous poll has none: its count
+ * is `PollOption.anonymousVotes`, since a row of its own, written beside the ballot, could
+ * be matched to it (the same transaction id, the next slot on disk). Reached through its poll.
  */
 model PollVote {
   id       String  @id @default(uuid())
   pollId   String
   optionId String
-  voterId  String?
+  voterId  String
 
   poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
   option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
-  voter  User?      @relation("PollVoter", fields: [voterId], references: [id], onDelete: Cascade)
+  voter  User       @relation("PollVoter", fields: [voterId], references: [id], onDelete: Cascade)
 
   @@unique([optionId, voterId])
   @@index([pollId])

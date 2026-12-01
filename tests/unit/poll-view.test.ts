@@ -17,8 +17,8 @@ function poll(overrides: Partial<Parameters<typeof pollView>[0]> = {}): Paramete
     resultsShownAt: null,
     match: null,
     options: [
-      { id: "o1", text: "Anna", playerId: "anna", player: { photoId: null } },
-      { id: "o2", text: "Bo", playerId: null, player: null },
+      { id: "o1", text: "Anna", playerId: "anna", player: { photoId: null }, anonymousVotes: 0 },
+      { id: "o2", text: "Bo", playerId: null, player: null, anonymousVotes: 0 },
     ],
     votes: [
       { optionId: "o1", voterId: "anna", voter: anna },
@@ -65,10 +65,12 @@ describe("pollView", () => {
     const anonymous = poll({
       anonymous: true,
       closedAt: new Date("2026-11-10T00:00:00Z"),
-      votes: [
-        { optionId: "o1", voterId: null, voter: null },
-        { optionId: "o2", voterId: null, voter: null },
+      // No vote rows: a count on each answer.
+      options: [
+        { id: "o1", text: "Anna", playerId: "anna", player: { photoId: null }, anonymousVotes: 1 },
+        { id: "o2", text: "Bo", playerId: null, player: null, anonymousVotes: 1 },
       ],
+      votes: [],
     });
     const view = pollView(anonymous, "anna", { id: "carl", canAdminister: true }, now);
     expect(view).toMatchObject({ open: false, myChoices: [], canClose: true, voters: [] });
@@ -82,9 +84,9 @@ describe("pollView", () => {
   it("puts the most votes first once the result is shown, ties in the written order", () => {
     const three = poll({
       options: [
-        { id: "o1", text: "Anna", playerId: null, player: null },
-        { id: "o2", text: "Bo", playerId: null, player: null },
-        { id: "o3", text: "Carl", playerId: null, player: null },
+        { id: "o1", text: "Anna", playerId: null, player: null, anonymousVotes: 0 },
+        { id: "o2", text: "Bo", playerId: null, player: null, anonymousVotes: 0 },
+        { id: "o3", text: "Carl", playerId: null, player: null, anonymousVotes: 0 },
       ],
       votes: [
         { optionId: "o3", voterId: "anna", voter: anna },
@@ -137,10 +139,11 @@ describe("pollView", () => {
       anonymous: true,
       hideResults: true,
       closedAt: new Date("2026-11-10T00:00:00Z"),
-      votes: [
-        { optionId: "o1", voterId: null, voter: null },
-        { optionId: "o1", voterId: null, voter: null },
+      options: [
+        { id: "o1", text: "Anna", playerId: "anna", player: { photoId: null }, anonymousVotes: 2 },
+        { id: "o2", text: "Bo", playerId: null, player: null, anonymousVotes: 0 },
       ],
+      votes: [],
     });
     expect(pollView(anonymous, "anna", { id: "anna", canAdminister: true }, now).options[0]).toMatchObject({ votes: 0, share: 0 });
     const shown = pollView({ ...anonymous, resultsShownAt: new Date("2026-11-11T00:00:00Z") }, "anna", { id: "carl", canAdminister: false }, now);

@@ -194,9 +194,13 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
 - **Polls** live on a feed post, and what is voted on is written in the post's own words
   (`readPollForm` refuses a poll with none); `Poll.question` is only kept on older polls. Rules are `src/lib/polls.ts`; writing a vote is `castVote`
   (`src/lib/voting.ts`); what reaches the browser is built by `pollView` (`src/lib/feed.ts`).
-  An anonymous poll's `PollVote` rows have `voterId` null and no timestamp, and who has voted
-  is only in `PollBallot` — never add a column, log line or query that links the two, and
-  never send results to somebody who has not voted while the poll is open.
+  An anonymous poll has no `PollVote` rows at all (`voterId` is required): who has voted is
+  in `PollBallot`, and what was chosen only as a count per answer
+  (`PollOption.anonymousVotes`). `castVote` writes the ballot and, in the same transaction
+  and one statement, rewrites *every* answer of the poll (+1 chosen, +0 the rest), so no row
+  written beside the ballot — its xmin, its place on disk — points at the choice. So an
+  anonymous vote cannot be changed. Never add a column, log line or query that links the
+  two, and never send results to somebody who has not voted while the poll is open.
   A poll made with `hideResults` sends its result to nobody — maker and admins included,
   open or closed — until the maker or an admin shows it (`showPollResults` →
   `resultsShownAt`, "Offentliggør resultat" in the ⋯ menu, which tells the team).

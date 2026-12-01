@@ -42,6 +42,11 @@ describe("polls", () => {
       { optionId: "c", votes: 0, share: 0, leading: false },
     ]);
     expect(tally(["a"], [], 0)[0]).toMatchObject({ leading: false, share: 0 });
+    // An anonymous poll's counts, one per answer.
+    expect(tally(["a", "b"], [{ optionId: "a", count: 3 }, { optionId: "b", count: 1 }], 4).map((t) => [t.votes, t.leading])).toEqual([
+      [3, true],
+      [1, false],
+    ]);
   });
 
   it("cleans typed answers", () => {
@@ -62,14 +67,12 @@ describe("pollView", () => {
     resultsShownAt: null,
     match: null,
     options: [
-      { id: "a", text: "Anna", playerId: "anna", player: { photoId: null } },
-      { id: "b", text: "Bo", playerId: "bo", player: { photoId: null } },
+      // An anonymous poll keeps a count per answer, and no vote rows.
+      { id: "a", text: "Anna", playerId: "anna", player: { photoId: null }, anonymousVotes: anonymous ? 2 : 0 },
+      { id: "b", text: "Bo", playerId: "bo", player: { photoId: null }, anonymousVotes: 0 },
     ],
     votes: anonymous
-      ? [
-          { optionId: "a", voterId: null, voter: null },
-          { optionId: "a", voterId: null, voter: null },
-        ]
+      ? []
       : [
           { optionId: "a", voterId: "carl", voter: person("carl") },
           { optionId: "a", voterId: "dan", voter: person("dan") },
