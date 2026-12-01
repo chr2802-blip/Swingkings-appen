@@ -37,6 +37,7 @@ test.describe("in a phone's browser", () => {
       await expect(page.getByRole("button", { name: "Hent appen" })).toBeVisible();
       // The app is drawn behind the gate, but not shown.
       await expect(page.getByText(team.name, { exact: true })).toBeHidden();
+      await expect(page.getByRole("button", { name: "Opret" })).toBeHidden();
     }
     await page.getByRole("button", { name: "Log ud" }).click();
     await expect(page).toHaveURL(/\/login$/);
