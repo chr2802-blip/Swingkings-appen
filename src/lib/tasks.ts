@@ -1,5 +1,6 @@
 import type { ActivityKind, Prisma, Venue } from "@prisma/client";
 import { prisma } from "./prisma";
+import { teamDb } from "./team-db";
 import { distribute, type Candidate } from "./distribution";
 import { notify as notifyTeam } from "./notifications";
 import { kickoffLabel, startOfDayInZone } from "./time";
@@ -226,21 +227,29 @@ export async function copyTasksFromActivity(
  * deadline is new. Done jobs and jobs with no deadline are left as they were.
  */
 export async function moveTaskDeadlines(teamId: string, matchId: string, from: Date, to: Date) {
+  const moves = await taskDeadlineMoves(teamId, matchId, from, to);
+  if (moves.length > 0) await teamDb(teamId).$transaction(moves);
+  return moves.length;
+}
+
+/**
+ * The writes that move an activity's open jobs along with it, unsent, for a transaction of
+ * the caller's (`moveTaskDeadlines`, the KampKlar sync).
+ */
+export async function taskDeadlineMoves(teamId: string, matchId: string, from: Date, to: Date) {
   const shift = to.getTime() - from.getTime();
-  if (shift === 0) return 0;
-  const tasks = await prisma.task.findMany({
-    where: { teamId, matchId, doneAt: null, dueAt: { not: null } },
+  if (shift === 0) return [];
+  const db = teamDb(teamId);
+  const tasks = await db.task.findMany({
+    where: { matchId, doneAt: null, dueAt: { not: null } },
     select: { id: true, dueAt: true },
   });
-  await prisma.$transaction(
-    tasks.map((task) =>
-      prisma.task.update({
-        where: { id: task.id },
-        data: { dueAt: new Date(task.dueAt!.getTime() + shift), lastNotifiedAt: null },
-      }),
-    ),
+  return tasks.map((task) =>
+    db.task.update({
+      where: { id: task.id },
+      data: { dueAt: new Date(task.dueAt!.getTime() + shift), lastNotifiedAt: null },
+    }),
   );
-  return tasks.length;
 }
 
 export type ActivityMove = {

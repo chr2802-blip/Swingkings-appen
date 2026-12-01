@@ -10,7 +10,7 @@ vi.mock("@/lib/push", () => ({
 }));
 
 import { prisma } from "@/lib/prisma";
-import { applyCalendar } from "@/lib/kampklar";
+import { applyCalendar, sameActivity } from "@/lib/kampklar";
 import { addTemplatesToActivity, announceActivityMoves } from "@/lib/tasks";
 import { afterQueue } from "../helpers/next-mocks";
 import type { CalendarEvent } from "@/lib/ical";
@@ -59,7 +59,8 @@ describe("applyCalendar", () => {
     expect(await prisma.task.count({ where: { teamId: team.id } })).toBe(2);
 
     const second = await applyCalendar(team.id, team.name, [event("a", "Swingkings - B.93", "2026-10-18T12:30:00Z"), event("b", "Træning", "2026-10-14T17:00:00Z")], null, now);
-    expect(second).toMatchObject({ created: 0, updated: 2, cancelled: 0, tasksAdded: 0 });
+    // Only the match that moved is written; the training said nothing new.
+    expect(second).toMatchObject({ created: 0, updated: 1, cancelled: 0, tasksAdded: 0 });
     expect(await prisma.match.count({ where: { teamId: team.id } })).toBe(3);
     const moved = await prisma.match.findFirstOrThrow({ where: { externalUid: "a" } });
     expect(moved.startsAt.toISOString()).toBe("2026-10-18T12:30:00.000Z");
@@ -273,5 +274,60 @@ describe("applyCalendar and KampKlar's description", () => {
       externalUrl: null,
       externalSignups: null,
     });
+  });
+});
+
+describe("applyCalendar, writing only what changed", () => {
+  const description = "Mødested: Læssøgadeskolen\n\nTilmeldte: Anna, Bo\nAfbud: Carl\n\nAktivitetslink: https://web.dbu.dk/fodboldapp?activityId=1";
+  const feed = () => [
+    event("a", "Swingkings - B.93", "2026-10-17T12:30:00Z", { description, endsAt: new Date("2026-10-17T14:30:00Z") }),
+    event("b", "Træning", "2026-10-14T17:00:00Z", { location: "Bane 3" }),
+    event("c", "Aflyst træning", "2026-10-15T17:00:00Z", { cancelled: true }),
+  ];
+
+  it("writes nothing to an activity the feed says nothing new about", async () => {
+    const team = await makeTeam("Swingkings");
+    await applyCalendar(team.id, team.name, feed(), null, now);
+    const before = await prisma.match.findMany({ where: { teamId: team.id }, orderBy: { externalUid: "asc" } });
+
+    const later = new Date(now.getTime() + 3_600_000);
+    expect(await applyCalendar(team.id, team.name, feed(), null, later)).toMatchObject({ created: 0, updated: 0, cancelled: 0 });
+    const after = await prisma.match.findMany({ where: { teamId: team.id }, orderBy: { externalUid: "asc" } });
+    // Not even updatedAt moved — and the cancelled one kept the moment it was first seen cancelled.
+    expect(after).toEqual(before);
+    expect((await prisma.team.findUniqueOrThrow({ where: { id: team.id } })).calendarSyncedAt).toEqual(later);
+  });
+
+  it("writes every field that did change, and only those activities", async () => {
+    const team = await makeTeam("Swingkings");
+    await applyCalendar(team.id, team.name, feed(), null, now);
+    const untouched = await prisma.match.findFirstOrThrow({ where: { externalUid: "b" } });
+
+    const changed = [
+      event("a", "Swingkings - B.93", "2026-10-17T12:30:00Z", {
+        description: description.replace("Afbud: Carl", "Afbud: Carl, Dan"),
+        endsAt: new Date("2026-10-17T14:30:00Z"),
+      }),
+      event("b", "Træning", "2026-10-14T17:00:00Z", { location: "Bane 3" }),
+      event("c", "Aflyst træning", "2026-10-15T17:00:00Z"),
+    ];
+    expect(await applyCalendar(team.id, team.name, changed, null, now)).toMatchObject({ updated: 2 });
+    expect(await prisma.match.findFirstOrThrow({ where: { externalUid: "a" } })).toMatchObject({
+      externalSignups: { going: ["Anna", "Bo"], notGoing: ["Carl", "Dan"] },
+    });
+    expect((await prisma.match.findFirstOrThrow({ where: { externalUid: "c" } })).cancelledAt).toBeNull();
+    expect(await prisma.match.findFirstOrThrow({ where: { externalUid: "b" } })).toEqual(untouched);
+  });
+
+  it("compares sign-ups whatever order Postgres keeps their keys in", () => {
+    const row = {
+      title: "x", kind: "MATCH" as const, opponent: null, isHome: null, startsAt: now, endsAt: null, location: null, note: null,
+      externalUrl: null, cancelledAt: null, externalSignups: { notGoing: ["Carl"], going: ["Anna"] },
+    };
+    expect(sameActivity(row, { ...row, externalSignups: { going: ["Anna"], notGoing: ["Carl"] } })).toBe(true);
+    expect(sameActivity(row, { ...row, externalSignups: { going: ["Anna"], notGoing: [] } })).toBe(false);
+    expect(sameActivity(row, { ...row, externalSignups: null })).toBe(false);
+    expect(sameActivity({ ...row, externalSignups: null }, { ...row, externalSignups: null })).toBe(true);
+    expect(sameActivity(row, { ...row, externalSignups: { going: ["Anna"], notGoing: ["Carl"] }, startsAt: new Date(now.getTime() + 1) })).toBe(false);
   });
 });

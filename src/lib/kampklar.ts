@@ -1,8 +1,9 @@
 import { prisma } from "./prisma";
+import { teamDb } from "./team-db";
 import { safeFetch } from "./safe-fetch";
-import { Prisma } from "@prisma/client";
-import { classify, kampKlarDetails, normalizeCalendarUrl, parseCalendar, type CalendarEvent } from "./ical";
-import { addTemplatesToActivity, moveTaskDeadlines } from "./tasks";
+import { Prisma, type ActivityKind } from "@prisma/client";
+import { classify, kampKlarDetails, normalizeCalendarUrl, parseCalendar, type CalendarEvent, type SignupLists } from "./ical";
+import { addTemplatesToActivity, taskDeadlineMoves } from "./tasks";
 
 /** Past this, a calendar feed is not a team's season. */
 const MAX_FEED_BYTES = 2_000_000;
@@ -79,15 +80,16 @@ export async function applyCalendar(
   actorId: string | null,
   now: Date = new Date(),
 ): Promise<Extract<SyncResult, { ok: true }>> {
+  const db = teamDb(teamId);
   const [existing, team] = await Promise.all([
-    prisma.match.findMany({
-      where: { teamId, source: "KAMPKLAR" },
-      select: { id: true, externalUid: true, startsAt: true, cancelledAt: true },
-    }),
+    db.match.findMany({ where: { source: "KAMPKLAR" }, select: { id: true, externalUid: true, ...COMPARED } }),
     prisma.team.findUniqueOrThrow({ where: { id: teamId }, select: { seasonStartedAt: true } }),
   ]);
   const byUid = new Map(existing.map((row) => [row.externalUid, row]));
   const seen = new Set<string>();
+  // Every change to a row already here, written together at the end: a feed that says
+  // nothing new writes nothing, and one that does is applied whole or not at all.
+  const writes: Prisma.PrismaPromise<unknown>[] = [];
   let created = 0;
   let updated = 0;
   let cancelled = 0;
@@ -101,7 +103,7 @@ export async function applyCalendar(
     // A meeting place stands in for a missing LOCATION; beside a different one it is part of the note.
     const place = details.meetingPlace;
     const extraPlace = place && event.location && place !== event.location ? `Mødested: ${place}` : null;
-    const data = {
+    const fields: ActivityFields = {
       title,
       kind,
       opponent,
@@ -111,27 +113,26 @@ export async function applyCalendar(
       location: event.location ?? place,
       note: [extraPlace, details.note].filter(Boolean).join("\n\n") || null,
       externalUrl: details.link,
-      externalSignups: details.signups ?? Prisma.DbNull,
+      externalSignups: details.signups,
       cancelledAt: event.cancelled ? now : null,
     };
     const row = byUid.get(event.uid);
     if (row) {
-      await prisma.match.update({
-        where: { id: row.id },
-        // Keeps the first moment it was seen cancelled rather than moving it every sync.
-        data: { ...data, cancelledAt: event.cancelled ? (row.cancelledAt ?? now) : null },
-      });
+      // Keeps the first moment it was seen cancelled rather than moving it every sync.
+      const next = { ...fields, cancelledAt: event.cancelled ? (row.cancelledAt ?? now) : null };
+      if (sameActivity(row, next)) continue;
+      writes.push(db.match.update({ where: { id: row.id }, data: { ...next, externalSignups: next.externalSignups ?? Prisma.DbNull } }));
       updated++;
       if (row.startsAt.getTime() !== event.startsAt.getTime()) {
         // The jobs keep their distance to the start. Nobody is told: the sync is silent,
         // and the new time is on the activity for whoever looks.
-        await moveTaskDeadlines(teamId, row.id, row.startsAt, event.startsAt);
+        writes.push(...(await taskDeadlineMoves(teamId, row.id, row.startsAt, event.startsAt)));
       }
     } else if (team.seasonStartedAt && event.startsAt < team.seasonStartedAt) {
       continue;
     } else {
-      const match = await prisma.match.create({
-        data: { ...data, teamId, source: "KAMPKLAR", externalUid: event.uid },
+      const match = await db.match.create({
+        data: { ...fields, externalSignups: fields.externalSignups ?? Prisma.DbNull, teamId, source: "KAMPKLAR", externalUid: event.uid },
         select: { id: true, startsAt: true, isHome: true },
       });
       created++;
@@ -144,13 +145,74 @@ export async function applyCalendar(
 
   for (const row of existing) {
     if (row.externalUid && !seen.has(row.externalUid) && row.startsAt > now && !row.cancelledAt) {
-      await prisma.match.update({ where: { id: row.id }, data: { cancelledAt: now } });
+      writes.push(db.match.update({ where: { id: row.id }, data: { cancelledAt: now } }));
       cancelled++;
     }
   }
 
-  await prisma.team.update({ where: { id: teamId }, data: { calendarSyncedAt: now } });
+  // Team carries no teamId of its own; it is this team's row, by id.
+  writes.push(prisma.team.update({ where: { id: teamId }, data: { calendarSyncedAt: now } }));
+  await db.$transaction(writes);
   return { ok: true, created, updated, cancelled, tasksAdded };
+}
+
+/** What the feed decides about an activity, and the sync compares before writing. */
+const COMPARED = {
+  title: true,
+  kind: true,
+  opponent: true,
+  isHome: true,
+  startsAt: true,
+  endsAt: true,
+  location: true,
+  note: true,
+  externalUrl: true,
+  externalSignups: true,
+  cancelledAt: true,
+} satisfies Prisma.MatchSelect;
+
+type ActivityFields = {
+  title: string;
+  kind: ActivityKind;
+  opponent: string | null;
+  isHome: boolean | null;
+  startsAt: Date;
+  endsAt: Date | null;
+  location: string | null;
+  note: string | null;
+  externalUrl: string | null;
+  externalSignups: SignupLists | null;
+  cancelledAt: Date | null;
+};
+
+type StoredActivity = Omit<ActivityFields, "externalSignups"> & { externalSignups: Prisma.JsonValue };
+
+/** Whether a stored activity already says what the feed says — then it is not written. */
+export function sameActivity(row: StoredActivity, next: ActivityFields): boolean {
+  const time = (date: Date | null) => date?.getTime() ?? null;
+  return (
+    row.title === next.title &&
+    row.kind === next.kind &&
+    row.opponent === next.opponent &&
+    row.isHome === next.isHome &&
+    time(row.startsAt) === time(next.startsAt) &&
+    time(row.endsAt) === time(next.endsAt) &&
+    row.location === next.location &&
+    row.note === next.note &&
+    row.externalUrl === next.externalUrl &&
+    time(row.cancelledAt) === time(next.cancelledAt) &&
+    canonicalJson(row.externalSignups ?? null) === canonicalJson(next.externalSignups ?? null)
+  );
+}
+
+/** JSON with its keys in one order: Postgres hands `jsonb` back with them reordered. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([key, inner]) => `${JSON.stringify(key)}:${canonicalJson(inner)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
 }
 
 export async function syncTeamCalendar(teamId: string, actorId: string | null): Promise<SyncResult> {
