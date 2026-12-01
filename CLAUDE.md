@@ -257,6 +257,17 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   `src/lib/caught-error.ts`), the page and the browser; the super admin is told (on the
   first team they are on) and reads, marks handled and deletes it under /admin → Feedback.
   It crosses teams on purpose (`prisma`), and goes with the author's account.
+- **On a phone the app is only used installed** (PWA, from the home screen). Before the
+  first paint `NEEDS_APP_SCRIPT` (`src/lib/install.ts`) marks a phone that is not standalone
+  with `data-needs-app` on <html>, and CSS swaps the `(app)` layout's `.app-shell` for
+  `AppGate` (`src/components/install-app.tsx`): no way past but "Log ud". Login, `/join`,
+  `/hent-appen`, `/privatliv` and `/ny-adgangskode` work in a browser; a computer uses the
+  whole app in one. Installing is from Safari on an iPhone and Chrome on Android: in any
+  other browser or app (Messenger, Chrome on iPhone, Samsung Internet) `rightBrowserFor`
+  says where to go and "Åbn i Safari/Chrome" opens the page there (`openInHref`:
+  `x-safari-https://`, `intent://`), on the gate, /hent-appen, login and invitations
+  (`WrongBrowserNotice`). The e2e fixture opens every page as the installed app;
+  `test.use({ installedApp: false })` opens it in the browser.
 - **Push and realtime are optional** and silent when unconfigured; the push from `notify`
   and `announce` run after the response via `after()`.
 - **Open pages stay current through Realtime nudges** (`src/lib/realtime-topic.ts`): the

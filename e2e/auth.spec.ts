@@ -2,16 +2,20 @@ import { test, expect } from "./helpers/fixtures";
 import { PASSWORD, db, squad } from "./helpers/database";
 import { choose } from "./helpers/select";
 
-test("logs in with the real form on a phone without the app, is offered the app, and can go on to the team", async ({ page }) => {
-  const { anna } = await squad();
-  await page.goto("/login");
-  await page.getByLabel("E-mail").fill(anna.email);
-  await page.getByLabel("Adgangskode").fill(PASSWORD);
-  await page.getByRole("button", { name: "Log ind" }).click();
-  await expect(page).toHaveURL(/\/hent-appen$/);
-  await expect(page.getByRole("heading", { name: "Velkommen, Anna!" })).toBeVisible();
-  await page.getByRole("link", { name: "Fortsæt til holdet, Anna →" }).click();
-  await expect(page).toHaveURL(/\/oversigt$/);
+test.describe("on a phone without the app", () => {
+  test.use({ installedApp: false });
+
+  test("logs in with the real form, is sent to get the app, and finds no way past it", async ({ page }) => {
+    const { anna } = await squad();
+    await page.goto("/login");
+    await page.getByLabel("E-mail").fill(anna.email);
+    await page.getByLabel("Adgangskode").fill(PASSWORD);
+    await page.getByRole("button", { name: "Log ind" }).click();
+    await expect(page).toHaveURL(/\/hent-appen$/);
+    await expect(page.getByRole("heading", { name: "Velkommen, Anna!" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hent appen" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Fortsæt/ })).toHaveCount(0);
+  });
 });
 
 test.describe("on a computer", () => {
@@ -72,8 +76,8 @@ test("an admin makes an invitation link, and somebody new joins the team through
   await page.getByLabel("E-mail").fill("ny@e2e.dk");
   await page.getByLabel("Adgangskode").fill("et-langt-kodeord");
   await page.getByRole("button", { name: "Opret mig og kom med" }).click();
-  // A phone without the app is offered it first.
-  await expect(page).toHaveURL(/\/hent-appen$/);
+  // Opened as the app, joining goes straight to the team (in a phone's browser: /hent-appen, as logging in does).
+  await expect(page).toHaveURL(/\/oversigt$/);
   expect(await db.teamMember.findFirst({ where: { teamId: team.id, user: { email: "ny@e2e.dk" } } })).toMatchObject({ role: "PLAYER" });
   expect(await db.inviteLink.findFirst({ where: { teamId: team.id } })).toMatchObject({ uses: 1, maxUses: 5 });
 });

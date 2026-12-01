@@ -55,13 +55,56 @@ export function isIosGuide(guide: Guide) {
 }
 
 
+/** The browser a phone should install Swingkings from: Safari on an iPhone, Chrome on Android. */
+export type RightBrowser = "safari" | "chrome";
+
 /**
- * Run inline in the root layout, before React: Chrome's `beforeinstallprompt` is kept on
+ * Which browser to send this phone to, or null when it is already in it (or is no phone).
+ * Facebook, Messenger, Chrome on an iPhone, Samsung Internet… all go to the phone's own.
+ */
+export function rightBrowserFor(ua: string, maxTouchPoints = 0): RightBrowser | null {
+  const guide = guideFor(ua, maxTouchPoints);
+  if (guide === "desktop" || guide === "ios-safari" || guide === "android-chrome") return null;
+  return isIos(ua, maxTouchPoints) ? "safari" : "chrome";
+}
+
+/**
+ * A link that opens `url` in that browser. An iPhone (iOS 17 and later) opens
+ * `x-safari-https://` in Safari from any app; Android opens an `intent://` in Chrome, and
+ * where Chrome is missing the fallback opens the page right here again.
+ */
+export function openInHref(url: string, browser: RightBrowser) {
+  const { protocol, host, pathname, search } = new URL(url);
+  const scheme = protocol.replace(":", "");
+  if (browser === "safari") return `x-safari-${scheme}://${host}${pathname}${search}`;
+  return `intent://${host}${pathname}${search}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+}
+
+/**
+ * Run before anything is painted (in `CAPTURE_INSTALL_PROMPT`): a phone that has not opened
+ * Swingkings from the home screen gets `data-needs-app` on <html>, and the app's frame is
+ * swapped for the "Hent appen" gate by CSS (`.app-shell` / `.app-gate` in globals.css) —
+ * the server cannot tell, so nothing of the app flashes by first. A computer is let in.
+ * Kept in step with `isIos` by `tests/unit/install.test.ts`.
+ */
+export const NEEDS_APP_SCRIPT = `
+(function () {
+  var ua = navigator.userAgent;
+  var phone = /iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  var standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    navigator.standalone === true;
+  if (phone && !standalone) document.documentElement.setAttribute("data-needs-app", "");
+})();`;
+
+/**
+ * Run inline in the root layout, before React: the gate's mark (above), Chrome's `beforeinstallprompt` is kept on
  * `window.__installPrompt` for the "Hent appen" button (`src/lib/install-client.ts`), and
  * the service worker is registered on every page so the app is installable from the first
  * visit, not only once notifications are turned on.
  */
-export const CAPTURE_INSTALL_PROMPT = `
+export const CAPTURE_INSTALL_PROMPT = `${NEEDS_APP_SCRIPT}
 window.addEventListener("beforeinstallprompt", function (e) {
   e.preventDefault();
   window.__installPrompt = e;

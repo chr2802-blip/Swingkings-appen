@@ -610,24 +610,35 @@ test("in the installed app a swipe in from the left edge goes back, and a short 
   await expect(page).toHaveURL(/\/aktiviteter$/);
 });
 
-test("in a browser the edge is left to the phone's own back swipe", async ({
-  page,
-  loginAs,
-}) => {
-  const { team, anna } = await squad();
-  const task = await db.task.create({
-    data: {
-      teamId: team.id,
-      title: "Grill",
-      dueAt: new Date(Date.now() + 10 * 86_400_000),
-    },
+// On a phone the app is only used installed (`AppGate`); a touch screen without it is a
+// tablet or laptop that is no phone.
+test.describe("on a touch screen in a browser", () => {
+  test.use({
+    installedApp: false,
+    isMobile: false,
+    hasTouch: true,
+    userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
   });
-  await loginAs(anna);
-  await page.goto(`/opgaver/${task.id}`);
-  await expect(page.getByRole("link", { name: "Tilbage" })).toBeVisible();
-  await swipe(page, 5, 400, 250);
-  await expect(page.getByTestId("page")).not.toHaveAttribute("data-dragging");
-  await expect(page).toHaveURL(new RegExp(`/opgaver/${task.id}$`));
+
+  test("in a browser the edge is left to the browser's own back swipe", async ({
+    page,
+    loginAs,
+  }) => {
+    const { team, anna } = await squad();
+    const task = await db.task.create({
+      data: {
+        teamId: team.id,
+        title: "Grill",
+        dueAt: new Date(Date.now() + 10 * 86_400_000),
+      },
+    });
+    await loginAs(anna);
+    await page.goto(`/opgaver/${task.id}`);
+    await expect(page.getByRole("link", { name: "Tilbage" })).toBeVisible();
+    await swipe(page, 5, 400, 250);
+    await expect(page.getByTestId("page")).not.toHaveAttribute("data-dragging");
+    await expect(page).toHaveURL(new RegExp(`/opgaver/${task.id}$`));
+  });
 });
 
 test("a long team name is cut short in the header, clear of the bell and the chat", async ({ page, loginAs }) => {
