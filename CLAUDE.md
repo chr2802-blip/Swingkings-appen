@@ -58,8 +58,10 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   and filters `teamId` on every model that has the column, and refuses models that read
   like a team's but carry no `teamId` (`TaskAssignee`, `PostLike`, `PostComment`, `User`).
   A new model must be classified there or `tests/unit/team-scoping.test.ts` fails. Lint
-  rejects `prisma.<teamModel>` in pages and components. Use `prisma` directly only where
-  crossing teams is the point (cron, admin) — say so in a comment. Creates still pass
+  rejects `prisma.<teamModel>` in pages, components and actions (`tests/unit/lint-rules.test.ts`).
+  Use `prisma` directly only where crossing teams is the point (cron, admin, a club's rows
+  reached through `club-reach.ts`) — say so in a comment; in an action that is
+  `// eslint-disable-next-line no-restricted-syntax -- <why>`. Creates still pass
   `teamId: user.teamId` explicitly so the types are satisfied.
 - **Permissions are per team** (`src/lib/access.ts`). Roles: PLAYER (everything day to
   day: activities, tasks, giving fines, challenges, posts, polls), TREASURER =

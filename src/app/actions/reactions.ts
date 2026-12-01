@@ -43,11 +43,13 @@ async function findTarget(
   const shared = { teamId: true, teams: { select: { teamId: true } } } as const;
   switch (target) {
     case "post": {
+      // eslint-disable-next-line no-restricted-syntax -- a club post is shown to several teams; asked within this team's reach
       const post = await prisma.post.findFirst({ where: { AND: [{ id }, postsSeenBy(teamId)] }, select: shared });
       return post ? { path: "/oversigt", teamIds: teamsOf(post) } : null;
     }
     case "comment": {
       // A comment has no team of its own; it is within reach when its post is.
+      // eslint-disable-next-line no-restricted-syntax -- a comment has no team; its post is asked within this team's reach
       const comment = await prisma.postComment.findFirst({ where: { id, post: postsSeenBy(teamId) }, select: { post: { select: shared } } });
       return comment ? { path: "/oversigt", teamIds: teamsOf(comment.post) } : null;
     }
@@ -56,6 +58,7 @@ async function findTarget(
       return (await db.chatMessage.count({ where: { id } })) ? { path: null, teamIds: [teamId] } : null;
     case "activityComment": {
       // On a club activity every team it is shared with comments together.
+      // eslint-disable-next-line no-restricted-syntax -- a club activity's comments come from all its teams; asked within this team's reach
       const comment = await prisma.activityComment.findFirst({ where: { id, match: activitiesSeenBy(teamId) }, select: { matchId: true } });
       return comment ? { path: `/aktiviteter/${comment.matchId}`, teamIds: [teamId] } : null;
     }
@@ -89,6 +92,7 @@ export async function react(_prev: ActionResult, formData: FormData): Promise<Ac
   } else {
     // Only that reaction: a late "off" for one the viewer has since changed leaves the new one.
     // Their own reaction on it, from whichever team they gave it on.
+    // eslint-disable-next-line no-restricted-syntax -- the person's own reaction, from whichever team they gave it on
     await prisma.reaction.deleteMany({ where: { [column]: id, userId: user.id, kind } });
   }
 

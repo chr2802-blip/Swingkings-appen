@@ -126,19 +126,24 @@ export async function updateTask(_prev: ActionResult, formData: FormData): Promi
   const members = await db.teamMember.findMany({ where: { userId: { in: picked } }, select: { userId: true } });
   if (members.length !== picked.length) return fail("En af de valgte er ikke på holdet.");
 
+  // The task was found through `teamDb` (`editable`); its assignees carry no teamId of their
+  // own, so they are reached by its id.
+  // eslint-disable-next-line no-restricted-syntax -- assignees of a task found through teamDb
   const before = await prisma.taskAssignee.findMany({ where: { taskId: task.id }, select: { userId: true } });
-  await prisma.$transaction([
-    prisma.task.update({
+  await db.$transaction([
+    db.task.update({
       where: { id: task.id },
       data: { title: form.fields.title, description: form.fields.description, dueAt },
     }),
+    // eslint-disable-next-line no-restricted-syntax -- assignees of a task found through teamDb
     prisma.taskAssignee.deleteMany({ where: { taskId: task.id, userId: { notIn: picked } } }),
+    // eslint-disable-next-line no-restricted-syntax -- assignees of a task found through teamDb
     prisma.taskAssignee.createMany({
       data: picked.map((userId) => ({ taskId: task.id, userId })),
       skipDuplicates: true,
     }),
     // Whoever was taken off the job has nothing left to hand over.
-    prisma.taskHandover.updateMany({
+    db.taskHandover.updateMany({
       where: { taskId: task.id, fromId: { notIn: picked }, status: "PENDING" },
       data: { status: "WITHDRAWN", answeredAt: new Date() },
     }),
@@ -261,9 +266,10 @@ export async function askInChat(_prev: ActionResult, formData: FormData): Promis
   const note = form.fields.note;
   const body = `Kan nogen overtage min opgave “${task.title}”?${note ? `\n${note}` : ""}`;
   try {
-    await prisma.$transaction([
-      prisma.taskHandover.create({ data: { teamId: user.teamId, taskId: task.id, fromId: user.id, toId: null, inChat: true, note } }),
-      prisma.chatMessage.create({ data: { teamId: user.teamId, authorId: user.id, body: body.slice(0, MAX_MESSAGE), taskId: task.id } }),
+    const db = teamDb(user.teamId);
+    await db.$transaction([
+      db.taskHandover.create({ data: { teamId: user.teamId, taskId: task.id, fromId: user.id, toId: null, inChat: true, note } }),
+      db.chatMessage.create({ data: { teamId: user.teamId, authorId: user.id, body: body.slice(0, MAX_MESSAGE), taskId: task.id } }),
     ]);
   } catch (error) {
     if (alreadyAsking(error)) return fail(ALREADY_ASKING);
@@ -309,6 +315,8 @@ export async function answerHandover(_prev: ActionResult, formData: FormData): P
   // Nobody declines for the whole team; you just do not say yes.
   if (open && !accept) return fail("Forespørgslen er til hele holdet. Lad den være, hvis du ikke kan.");
   if (accept && !isTaskOpen(handover.task)) return fail("Opgaven er overstået.");
+  // The handover, and so its task, was found through `teamDb`; the place on it is reached by the task's id.
+  // eslint-disable-next-line no-restricted-syntax -- assignee of a task found through teamDb
   if (accept && (await prisma.taskAssignee.findUnique({ where: { taskId_userId: { taskId: handover.taskId, userId: user.id } } }))) {
     return fail("Du har allerede opgaven.");
   }

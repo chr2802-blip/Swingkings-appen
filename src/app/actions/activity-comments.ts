@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { teamDb } from "@/lib/team-db";
 import { activitiesSeenBy, findActivitySeenBy, notifyAcross, teamsOf } from "@/lib/club-reach";
 import { requireTeamUser } from "@/lib/auth";
 import { canAdministerClub, canAdministerTeam } from "@/lib/access";
@@ -47,6 +48,7 @@ export async function addActivityComment(_prev: ActionResult, formData: FormData
   let replyTo: { id: string; authorId: string; parent: { id: string; authorId: string } | null } | null = null;
   if (answering) {
     // Only a comment on this very activity, which was found within the team's reach above.
+    // eslint-disable-next-line no-restricted-syntax -- a club activity's comments come from all its teams; the activity was found within this team's reach
     replyTo = await prisma.activityComment.findFirst({
       where: { id: answering, matchId: match.id },
       select: { id: true, authorId: true, parent: { select: { id: true, authorId: true } } },
@@ -61,7 +63,7 @@ export async function addActivityComment(_prev: ActionResult, formData: FormData
   await recordAttempt("chat", user.id);
 
   // Filed under the commenter's team: on a club activity, the team they wrote from.
-  await prisma.activityComment.create({
+  await teamDb(user.teamId).activityComment.create({
     data: { teamId: user.teamId, matchId: match.id, authorId: user.id, body: text.data, parentId: thread?.id ?? null },
   });
 
@@ -98,6 +100,7 @@ export async function addActivityComment(_prev: ActionResult, formData: FormData
  */
 export async function deleteActivityComment(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requireTeamUser();
+  // eslint-disable-next-line no-restricted-syntax -- a club activity's comments come from all its teams; asked within this team's reach
   const comment = await prisma.activityComment.findFirst({
     where: { id: field(formData, "id"), match: activitiesSeenBy(user.teamId) },
     select: { id: true, authorId: true, matchId: true, teamId: true, match: { select: { clubId: true } } },
@@ -106,6 +109,7 @@ export async function deleteActivityComment(_prev: ActionResult, formData: FormD
   const mayTidy =
     (comment.teamId === user.teamId && canAdministerTeam(user, user.teamId)) || canAdministerClub(user, comment.match.clubId);
   if (comment.authorId !== user.id && !mayTidy) return fail("Det er ikke din kommentar.");
+  // eslint-disable-next-line no-restricted-syntax -- the comment found within this team's reach just above
   await prisma.activityComment.deleteMany({ where: { id: comment.id } });
   refresh(comment.matchId);
   return ok();

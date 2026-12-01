@@ -37,6 +37,7 @@ export async function sendFeedback(_prev: ActionResult, formData: FormData): Pro
   const { kind, message, errorText, path } = parsed.fields;
   const userAgent = (await headers()).get("user-agent");
   // Across teams on purpose: the super admin's list, not a team's.
+  // eslint-disable-next-line no-restricted-syntax -- feedback is the super admin's, across teams
   const feedback = await prisma.feedback.create({
     data: {
       kind,
@@ -59,6 +60,7 @@ export async function sendFeedback(_prev: ActionResult, formData: FormData): Pro
 export async function setFeedbackHandled(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   await requireSuperAdmin();
   const handled = field(formData, "handled") === "true";
+  // eslint-disable-next-line no-restricted-syntax -- feedback is the super admin's, across teams
   const { count } = await prisma.feedback.updateMany({
     where: { id: field(formData, "id") },
     data: { handledAt: handled ? new Date() : null },
@@ -71,6 +73,7 @@ export async function setFeedbackHandled(_prev: ActionResult, formData: FormData
 /** The super admin deletes feedback; its notification goes with it. */
 export async function deleteFeedback(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   await requireSuperAdmin();
+  // eslint-disable-next-line no-restricted-syntax -- feedback is the super admin's, across teams
   await prisma.feedback.deleteMany({ where: { id: field(formData, "id") } });
   revalidatePath("/admin", "layout");
   return ok();

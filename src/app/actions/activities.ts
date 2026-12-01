@@ -124,6 +124,7 @@ export async function setSignup(_prev: ActionResult, formData: FormData): Promis
   if (activity.source !== "MANUAL") return fail("Der er ikke tilmelding til aktiviteter fra KampKlar.");
   if (activity.cancelledAt) return fail("Aktiviteten er aflyst.");
   // One answer per person per activity, filed under the team they answered on.
+  // eslint-disable-next-line no-restricted-syntax -- a club activity's sign-up keeps the team it was given on; found within this team's reach above
   await prisma.activitySignup.upsert({
     where: { matchId_userId: { matchId: activity.id, userId: user.id } },
     create: { teamId: user.teamId, matchId: activity.id, userId: user.id, going: going === "yes" },

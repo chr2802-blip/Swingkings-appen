@@ -49,8 +49,8 @@ const LOAD_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
  * assignees carry no `teamId` of their own, so `teamDb` refuses them.
  */
 export async function taskCandidates(teamId: string, now: Date = new Date()): Promise<Candidate[]> {
-  const members = await prisma.teamMember.findMany({
-    where: { teamId, takesTasks: true },
+  const members = await teamDb(teamId).teamMember.findMany({
+    where: { takesTasks: true },
     select: { userId: true },
   });
   const since = new Date(now.getTime() - LOAD_WINDOW_MS);
@@ -90,9 +90,10 @@ export async function createDistributedTasks(
 ) {
   if (jobs.length === 0) return [];
   const picks = distribute(await taskCandidates(teamId), jobs);
-  const tasks = await prisma.$transaction(
+  const db = teamDb(teamId);
+  const tasks = await db.$transaction(
     jobs.map((job, index) =>
-      prisma.task.create({
+      db.task.create({
         data: {
           teamId,
           title: job.title,
@@ -164,8 +165,8 @@ export async function addTemplatesToActivity(
   options: { notify?: boolean } = {},
 ) {
   if (Array.isArray(which) && which.length === 0) return [];
-  const templates = await prisma.taskTemplate.findMany({
-    where: { teamId, ...(which === "auto" ? { autoAdd: true, autoVenue: { in: venuesFor(activity.isHome) } } : { id: { in: which } }) },
+  const templates = await teamDb(teamId).taskTemplate.findMany({
+    where: { ...(which === "auto" ? { autoAdd: true, autoVenue: { in: venuesFor(activity.isHome) } } : { id: { in: which } }) },
     orderBy: { createdAt: "asc" },
   });
   return createDistributedTasks(
@@ -197,8 +198,8 @@ export async function copyTasksFromActivity(
   createdById: string | null,
 ) {
   if (fromId === to.id) return [];
-  const source = await prisma.match.findFirst({
-    where: { id: fromId, teamId },
+  const source = await teamDb(teamId).match.findFirst({
+    where: { id: fromId },
     select: {
       startsAt: true,
       tasks: {
@@ -276,7 +277,7 @@ export const MAX_SEPARATE_MOVE_PUSHES = 3;
  */
 export async function announceActivityMoves(teamId: string, moves: ActivityMove[], actorId: string | null) {
   if (moves.length === 0) return;
-  const members = await prisma.teamMember.findMany({ where: { teamId }, select: { userId: true } });
+  const members = await teamDb(teamId).teamMember.findMany({ select: { userId: true } });
   const to = members.map((m) => m.userId);
   if (moves.length > MAX_SEPARATE_MOVE_PUSHES) {
     await notifyTeam(teamId, to, actorId, {

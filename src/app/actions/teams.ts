@@ -233,6 +233,7 @@ export async function removeMember(_prev: ActionResult, formData: FormData): Pro
   // Their open jobs on this team go back to nobody, rather than waiting on somebody gone.
   await prisma.$transaction([
     db.teamMember.deleteMany({ where: { userId } }),
+    // eslint-disable-next-line no-restricted-syntax -- assignees carry no teamId; the task's team is named in the filter
     prisma.taskAssignee.deleteMany({ where: { userId, task: { teamId: user.teamId, ...openTask() } } }),
   ]);
   // A club admin is always a player on one of the club's teams: off the last, the role goes.
@@ -310,7 +311,7 @@ export async function deleteTeam(_prev: ActionResult, formData: FormData): Promi
   await requireSuperAdmin();
   const id = field(formData, "teamId");
   // The rows go with the team; the objects in storage do not, so their names are read first.
-  const stored = await prisma.photo.findMany({ where: { teamId: id, storageKey: { not: null } }, select: { storageKey: true } });
+  const stored = await teamDb(id).photo.findMany({ where: { storageKey: { not: null } }, select: { storageKey: true } });
   const club = await prisma.team.findUnique({ where: { id }, select: { clubId: true } });
   await prisma.team.deleteMany({ where: { id } });
   await removeStored(stored.map((photo) => photo.storageKey));
