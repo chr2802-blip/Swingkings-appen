@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guideFor } from "@/lib/install";
+import { guideFor, isPhone, NEEDS_APP_SCRIPT, openInHref, rightBrowserFor } from "@/lib/install";
 
 const UA = {
   iphoneSafari:
@@ -52,5 +52,66 @@ describe("guideFor", () => {
   it("leaves a computer alone", () => {
     expect(guideFor(UA.macChrome)).toBe("desktop");
     expect(guideFor("")).toBe("desktop");
+  });
+});
+
+describe("rightBrowserFor", () => {
+  it("sends an iPhone to Safari from every other browser and app", () => {
+    expect(rightBrowserFor(UA.iphoneSafari)).toBeNull();
+    for (const ua of [UA.iphoneChrome, UA.iphoneFirefox, UA.iphoneFacebook, UA.iphoneInstagram]) {
+      expect(rightBrowserFor(ua)).toBe("safari");
+    }
+    expect(rightBrowserFor(UA.ipadDesktopMode, 5)).toBeNull();
+  });
+
+  it("sends an Android phone to Chrome from every other browser and app", () => {
+    expect(rightBrowserFor(UA.androidChrome)).toBeNull();
+    for (const ua of [UA.androidSamsung, UA.androidFirefox, UA.androidWebView]) {
+      expect(rightBrowserFor(ua)).toBe("chrome");
+    }
+  });
+
+  it("sends a computer nowhere", () => {
+    expect(rightBrowserFor(UA.macChrome)).toBeNull();
+    expect(rightBrowserFor("")).toBeNull();
+  });
+});
+
+describe("openInHref", () => {
+  it("opens the same page in Safari", () => {
+    expect(openInHref("https://swingkings.dk/join/abc?x=1", "safari")).toBe("x-safari-https://swingkings.dk/join/abc?x=1");
+    expect(openInHref("http://localhost:3000/login", "safari")).toBe("x-safari-http://localhost:3000/login");
+  });
+
+  it("opens the same page in Chrome, falling back to the page itself", () => {
+    expect(openInHref("https://swingkings.dk/join/abc", "chrome")).toBe(
+      "intent://swingkings.dk/join/abc#Intent;scheme=https;package=com.android.chrome;" +
+        "S.browser_fallback_url=https%3A%2F%2Fswingkings.dk%2Fjoin%2Fabc;end",
+    );
+  });
+});
+
+describe("NEEDS_APP_SCRIPT", () => {
+  /** Runs the script as the browser would, and says whether it marked the page for the gate. */
+  function marks(ua: string, { maxTouchPoints = 0, standalone = false, iosStandalone = false } = {}) {
+    const attributes: Record<string, string> = {};
+    const window = { matchMedia: (query: string) => ({ matches: standalone && query.includes("standalone") }) };
+    const navigator = { userAgent: ua, maxTouchPoints, standalone: iosStandalone };
+    const document = { documentElement: { setAttribute: (name: string, value: string) => (attributes[name] = value) } };
+    new Function("window", "navigator", "document", NEEDS_APP_SCRIPT)(window, navigator, document);
+    return "data-needs-app" in attributes;
+  }
+
+  it("marks every phone in a browser, and only phones, as guideFor sees them", () => {
+    for (const ua of Object.values(UA)) {
+      expect(marks(ua), ua).toBe(isPhone(guideFor(ua)));
+      expect(marks(ua, { maxTouchPoints: 5 }), ua).toBe(isPhone(guideFor(ua, 5)));
+    }
+  });
+
+  it("lets the app in once it is opened from the home screen", () => {
+    expect(marks(UA.androidChrome, { standalone: true })).toBe(false);
+    expect(marks(UA.iphoneSafari, { iosStandalone: true })).toBe(false);
+    expect(marks(UA.iphoneSafari)).toBe(true);
   });
 });

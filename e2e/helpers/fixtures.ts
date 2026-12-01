@@ -4,9 +4,24 @@ import { resetDatabase, sessionCookie } from "./database";
 /**
  * Every test starts from an empty database, and `loginAs` puts a session straight into
  * the browser. `auth.spec.ts` drives the real login form; nothing else needs to.
+ *
+ * On a phone the app only opens from the home screen (`AppGate`), so every page is opened
+ * as the installed app — `display-mode: standalone`, which Chromium cannot emulate, is
+ * answered by `matchMedia` here. `test.use({ installedApp: false })` opens it in the browser.
  */
-export const test = base.extend<{ loginAs: (user: { id: string }) => Promise<Page> }>({
-  page: async ({ page }, provide, testInfo) => {
+export const test = base.extend<{ installedApp: boolean; loginAs: (user: { id: string }) => Promise<Page> }>({
+  installedApp: [true, { option: true }],
+  page: async ({ page, installedApp }, provide, testInfo) => {
+    if (installedApp) {
+      await page.addInitScript(() => {
+        const real = window.matchMedia.bind(window);
+        window.matchMedia = (query: string) => {
+          const list = real(query);
+          if (/display-mode:\s*standalone/.test(query)) Object.defineProperty(list, "matches", { value: true });
+          return list;
+        };
+      });
+    }
     await resetDatabase();
     await provide(page);
     // The HTML report is an artifact that is not always reachable; the job log always is.

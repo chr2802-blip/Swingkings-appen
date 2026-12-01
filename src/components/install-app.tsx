@@ -5,16 +5,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalFooter } from "@/components/modal";
-import { Button } from "@/components/ui";
+import { Button, buttonClass } from "@/components/ui";
+import { LogoutButton } from "@/components/logout-button";
 import { Bolt } from "@/components/crest";
-import { isIosGuide, isPhone, type Guide } from "@/lib/install";
+import { isIosGuide, isPhone, openInHref, rightBrowserFor, type Guide, type RightBrowser } from "@/lib/install";
 import { useInstall, waitForPrompt } from "@/lib/install-client";
 
 /**
- * Getting Swingkings onto the home screen. One button everywhere ("Hent appen"): on Android
- * it opens Chrome's own install prompt, on an iPhone — which has none — it opens a drawer
- * that walks through the share sheet step by step. The first thing after logging in on a
- * phone without the app is the page `/hent-appen` (`InstallWelcome`); after that a card
+ * Getting Swingkings onto the home screen. On a phone it is the only way in: until it is
+ * opened from the home screen, the app's frame shows `AppGate` instead (only login,
+ * invitations and `/hent-appen` work in a browser). One button everywhere ("Hent appen"):
+ * on Android it opens Chrome's own install prompt, on an iPhone — which has none — it opens
+ * a drawer that walks through the share sheet step by step. In the wrong browser
+ * (Messenger, Chrome on an iPhone, Samsung Internet…) `OpenInRightBrowser` comes first:
+ * one press to Safari or Chrome. On a computer the app works in the browser, with a card
  * on the overview and a section on the profile.
  */
 
@@ -597,7 +601,7 @@ export function InstallWelcome({ firstName, serverGuide }: { firstName: string; 
             </div>
             <Pitch />
             <div className="mt-5">
-              <InstallButton serverGuide={serverGuide} onInstalled={() => setDone(true)} />
+              <InstallOrMove serverGuide={serverGuide} onInstalled={() => setDone(true)} />
             </div>
             {isIosGuide(install.guide) && (
               <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -607,14 +611,17 @@ export function InstallWelcome({ firstName, serverGuide }: { firstName: string; 
           </>
         )}
       </div>
-      <Link
-        href="/oversigt"
-        // Passed over just now: the overview's card need not ask again straight away.
-        onClick={() => !done && install.putOff()}
-        className="press-button mx-auto block w-fit rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-900"
-      >
-        {done ? "Fortsæt i browseren →" : `Fortsæt til holdet, ${firstName} →`}
-      </Link>
+      {/* On a phone the app is only used from the home screen: there is no way past. */}
+      {install.ready && !isPhone(install.guide) && (
+        <Link
+          href="/oversigt"
+          // Passed over just now: the overview's card need not ask again straight away.
+          onClick={() => !done && install.putOff()}
+          className="press-button mx-auto block w-fit rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-900"
+        >
+          {done ? "Fortsæt i browseren →" : `Fortsæt til holdet, ${firstName} →`}
+        </Link>
+      )}
     </div>
   );
 }
@@ -668,5 +675,126 @@ export function InstallSection() {
       </p>
       <InstallButton size="normal" variant={install.installed ? "secondary" : "primary"} />
     </div>
+  );
+}
+
+// ——— The right browser and the gate ———————————————————————————————————————
+
+const BROWSER_NAME: Record<RightBrowser, string> = { safari: "Safari", chrome: "Chrome" };
+
+/** The browser to move to, read in the browser itself. */
+function useRightBrowser() {
+  const [browser, setBrowser] = useState<RightBrowser | null>(null);
+  useEffect(() => {
+    setBrowser(rightBrowserFor(navigator.userAgent, navigator.maxTouchPoints));
+  }, []);
+  return browser;
+}
+
+/**
+ * "Åbn i Safari" / "Åbn i Chrome": a page of ours in the phone's own browser, with one
+ * press. `path` is where to land there; by default the page we are on.
+ */
+export function OpenInRightBrowser({ browser, path }: { browser: RightBrowser; path?: string }) {
+  const [href, setHref] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    setHref(openInHref(new URL(path ?? window.location.href, window.location.href).href, browser));
+  }, [browser, path]);
+  const name = BROWSER_NAME[browser];
+  return (
+    <div className="space-y-3">
+      <a href={href} className={buttonClass("primary", "w-full rounded-2xl py-3.5 text-base font-semibold shadow-md")}>
+        Åbn i {name}
+      </a>
+      <p className="text-center text-xs text-slate-500">
+        Swingkings hentes fra {name}. Sker der ikke noget, så kopiér linket og sæt det ind i {name}:
+      </p>
+      <CopyLink />
+    </div>
+  );
+}
+
+/** Over the login and invitation forms when they are opened in the wrong browser. */
+export function WrongBrowserNotice() {
+  const browser = useRightBrowser();
+  if (!browser) return null;
+  return (
+    <div role="note" className="animate-pop mb-4 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+      <p className="text-sm font-medium text-amber-900">
+        Du er ikke i {BROWSER_NAME[browser]}. Åbn siden dér, så du kan hente appen bagefter.
+      </p>
+      <OpenInRightBrowser browser={browser} />
+    </div>
+  );
+}
+
+/**
+ * "Hent appen" where this is the right browser; else first the way over to it, with
+ * installing from here as the second choice where this browser can install at all.
+ */
+function InstallOrMove({ serverGuide, onInstalled }: { serverGuide?: Guide; onInstalled?: () => void }) {
+  const browser = useRightBrowser();
+  const install = useInstall(serverGuide);
+  if (!browser) return <InstallButton serverGuide={serverGuide} onInstalled={onInstalled} />;
+  return (
+    <div className="space-y-3">
+      <OpenInRightBrowser browser={browser} path="/hent-appen" />
+      {install.guide !== "in-app" && (
+        <InstallButton serverGuide={serverGuide} variant="secondary" size="normal" className="w-full py-3" onInstalled={onInstalled} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * In place of the app on a phone that has not opened it from the home screen: CSS shows it
+ * (`.app-gate`) and hides the app (`.app-shell`). No way past but logging out.
+ */
+export function AppGate({ firstName, serverGuide }: { firstName: string; serverGuide: Guide }) {
+  const install = useInstall(serverGuide);
+  const [done, setDone] = useState(false);
+  return (
+    <main className="app-gate mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-8">
+      <div className="mb-5 text-center">
+        <Image src="/logo.png" alt="" width={512} height={512} priority className="mx-auto mb-3 h-16 w-16 drop-shadow-md" />
+        <h1 className="text-3xl">Hej {firstName}!</h1>
+        <p className="mt-1 text-sm text-slate-500">Swingkings bruges som app på telefonen.</p>
+      </div>
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        {done ? (
+          <Installed />
+        ) : (
+          <>
+            <div className="mb-4 flex items-center gap-3.5">
+              <AppTile className="h-14 w-14" />
+              <div className="min-w-0">
+                <p className="font-display text-xl leading-tight">Hent Swingkings på din telefon</p>
+                <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-500">
+                  <Bolt className="h-3.5 w-3.5" /> Det tager under et minut
+                </p>
+              </div>
+            </div>
+            <Pitch />
+            <div className="mt-5">
+              <InstallOrMove serverGuide={serverGuide} onInstalled={() => setDone(true)} />
+            </div>
+            {install.installed ? (
+              <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                Har du allerede appen? Så åbn Swingkings fra din hjemmeskærm.
+              </p>
+            ) : (
+              isIosGuide(install.guide) && (
+                <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  På iPhone skal du logge ind én gang til, når du åbner appen første gang.
+                </p>
+              )
+            )}
+          </>
+        )}
+      </div>
+      <div className="mt-5 flex justify-center">
+        <LogoutButton className="px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-900" />
+      </div>
+    </main>
   );
 }

@@ -924,3 +924,17 @@ h1,
 .chat-flash {
   background-color: color-mix(in srgb, var(--gold) 22%, transparent);
 }
+
+/*
+ * A phone that has not opened Swingkings from the home screen sees only the "Hent appen"
+ * gate in place of the app (`NEEDS_APP_SCRIPT` in src/lib/install.ts sets the attribute
+ * before the first paint). Login, invitations and /hent-appen are outside `.app-shell`.
+ */
+html[data-needs-app] .app-shell,
+html[data-needs-app] .app-create {
+  /* The "+" is portalled into <body>, out of the shell. */
+  display: none;
+}
+html:not([data-needs-app]) .app-gate {
+  display: none;
+}

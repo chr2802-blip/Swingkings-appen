@@ -133,3 +133,28 @@ test("the super admin's page and the pages before signing in press in and are at
   const signedOut = await audit(page, ["/login", "/privatliv", "/hent-appen"]);
   expect([...signedIn, ...signedOut]).toEqual([]);
 });
+
+test.describe("in a phone's browser", () => {
+  test.use({ installedApp: false });
+
+  test("the way to the app in place of the app presses in and is at least 32 by 32", async ({ page, loginAs }) => {
+    const { anna } = await squad();
+    await loginAs(anna);
+    expect(await audit(page, ["/oversigt", "/hent-appen"])).toEqual([]);
+  });
+});
+
+test.describe("in Chrome on an iPhone", () => {
+  test.use({
+    installedApp: false,
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.119 Mobile/15E148 Safari/604.1",
+  });
+
+  test("the way over to Safari presses in and is at least 32 by 32", async ({ page, loginAs }) => {
+    const { anna } = await squad();
+    const signedOut = await audit(page, ["/login"]);
+    await loginAs(anna);
+    expect([...signedOut, ...(await audit(page, ["/oversigt"]))]).toEqual([]);
+  });
+});
