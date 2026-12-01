@@ -81,6 +81,16 @@ export function openInHref(url: string, browser: RightBrowser) {
 }
 
 /**
+ * A link that opens `url` in the installed app on Android. Chrome keeps a plain link to our
+ * own address in the tab; an `intent://` with no package goes to Android, which hands it to
+ * the app installed for that address (or back to the browser when there is none).
+ */
+export function openAppHref(url: string) {
+  const { protocol, host, pathname, search } = new URL(url);
+  return `intent://${host}${pathname}${search}#Intent;scheme=${protocol.replace(":", "")};action=android.intent.action.VIEW;end`;
+}
+
+/**
  * Run before anything is painted (in `CAPTURE_INSTALL_PROMPT`): a phone that has not opened
  * Swingkings from the home screen gets `data-needs-app` on <html>, and the app's frame is
  * swapped for the "Hent appen" gate by CSS (`.app-shell` / `.app-gate` in globals.css) —

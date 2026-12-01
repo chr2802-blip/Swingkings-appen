@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guideFor, isPhone, NEEDS_APP_SCRIPT, openInHref, rightBrowserFor } from "@/lib/install";
+import { guideFor, isPhone, NEEDS_APP_SCRIPT, openAppHref, openInHref, rightBrowserFor } from "@/lib/install";
 
 const UA = {
   iphoneSafari:
@@ -87,6 +87,17 @@ describe("openInHref", () => {
     expect(openInHref("https://swingkings.dk/join/abc", "chrome")).toBe(
       "intent://swingkings.dk/join/abc#Intent;scheme=https;package=com.android.chrome;" +
         "S.browser_fallback_url=https%3A%2F%2Fswingkings.dk%2Fjoin%2Fabc;end",
+    );
+  });
+});
+
+describe("openAppHref", () => {
+  it("hands our own address to Android, naming no app, so the installed one takes it", () => {
+    expect(openAppHref("https://swingkings.dk/oversigt")).toBe(
+      "intent://swingkings.dk/oversigt#Intent;scheme=https;action=android.intent.action.VIEW;end",
+    );
+    expect(openAppHref("http://localhost:3210/oversigt?x=1")).toBe(
+      "intent://localhost:3210/oversigt?x=1#Intent;scheme=http;action=android.intent.action.VIEW;end",
     );
   });
 });

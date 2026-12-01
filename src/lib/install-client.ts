@@ -151,3 +151,31 @@ export function useInstall(serverGuide: Guide = "desktop"): InstallState & {
     },
   };
 }
+
+type RelatedApp = { platform: string; url?: string; id?: string };
+
+/**
+ * Whether Chrome on Android says Swingkings is installed on this phone. The manifest names
+ * itself in `related_applications`, and `getInstalledRelatedApps` answers for it from a page
+ * in the browser. False where the browser cannot tell (an iPhone, Firefox, a computer).
+ */
+export function useAppOnPhone() {
+  const [onPhone, setOnPhone] = useState(false);
+  useEffect(() => {
+    const ask = (navigator as Navigator & { getInstalledRelatedApps?: () => Promise<RelatedApp[]> }).getInstalledRelatedApps;
+    if (typeof ask !== "function" || isStandalone()) return;
+    let live = true;
+    ask
+      .call(navigator)
+      .then((apps) => {
+        if (live && apps.some((app) => app.platform === "webapp")) setOnPhone(true);
+      })
+      .catch(() => {
+        /* not allowed here: we simply offer "Hent appen" */
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return onPhone;
+}

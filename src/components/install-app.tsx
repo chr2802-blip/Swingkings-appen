@@ -7,9 +7,8 @@ import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalFooter } from "@/components/modal";
 import { Button, buttonClass } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
-import { Bolt } from "@/components/crest";
-import { isIosGuide, isPhone, openInHref, rightBrowserFor, type Guide, type RightBrowser } from "@/lib/install";
-import { useInstall, waitForPrompt } from "@/lib/install-client";
+import { isIosGuide, isPhone, openAppHref, openInHref, rightBrowserFor, type Guide, type RightBrowser } from "@/lib/install";
+import { useAppOnPhone, useInstall, waitForPrompt } from "@/lib/install-client";
 
 /**
  * Getting Swingkings onto the home screen. On a phone it is the only way in: until it is
@@ -538,7 +537,6 @@ function Pitch() {
     <ul className="space-y-2.5">
       <Benefit>Ligger på hjemmeskærmen og åbner som en rigtig app</Benefit>
       <Benefit>Besked med det samme om bøder, opgaver og chat</Benefit>
-      <Benefit>Gratis, fylder næsten ingenting og kræver ingen App Store</Benefit>
     </ul>
   );
 }
@@ -590,18 +588,10 @@ export function InstallWelcome({ firstName, serverGuide }: { firstName: string; 
           <Installed />
         ) : (
           <>
-            <div className="mb-4 flex items-center gap-3.5">
-              <AppTile className="h-14 w-14" />
-              <div className="min-w-0">
-                <p className="font-display text-xl leading-tight">Hent Swingkings på din telefon</p>
-                <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-500">
-                  <Bolt className="h-3.5 w-3.5" /> Det tager under et minut
-                </p>
-              </div>
-            </div>
+            <p className="mb-4 font-display text-xl leading-tight">Hent Swingkings på din telefon</p>
             <Pitch />
             <div className="mt-5">
-              <InstallOrMove serverGuide={serverGuide} onInstalled={() => setDone(true)} />
+              <OpenOrInstall serverGuide={serverGuide} onInstalled={() => setDone(true)} />
             </div>
             {isIosGuide(install.guide) && (
               <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
@@ -747,6 +737,25 @@ function InstallOrMove({ serverGuide, onInstalled }: { serverGuide?: Guide; onIn
 }
 
 /**
+ * "Åbn appen" where Chrome on Android says the app is already on this phone
+ * (`getInstalledRelatedApps`): an `intent://` to our own address, which Android hands to the
+ * installed app. iPhones cannot tell nor open it, so there it stays "Hent appen".
+ */
+function OpenOrInstall({ serverGuide, onInstalled }: { serverGuide?: Guide; onInstalled?: () => void }) {
+  const onPhone = useAppOnPhone();
+  const [href, setHref] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (onPhone) setHref(openAppHref(new URL("/oversigt", window.location.href).href));
+  }, [onPhone]);
+  if (!onPhone) return <InstallOrMove serverGuide={serverGuide} onInstalled={onInstalled} />;
+  return (
+    <a href={href} className={buttonClass("primary", "w-full rounded-2xl py-3.5 text-base font-semibold shadow-md")}>
+      Åbn appen
+    </a>
+  );
+}
+
+/**
  * In place of the app on a phone that has not opened it from the home screen: CSS shows it
  * (`.app-gate`) and hides the app (`.app-shell`). No way past but logging out.
  */
@@ -765,29 +774,15 @@ export function AppGate({ firstName, serverGuide }: { firstName: string; serverG
           <Installed />
         ) : (
           <>
-            <div className="mb-4 flex items-center gap-3.5">
-              <AppTile className="h-14 w-14" />
-              <div className="min-w-0">
-                <p className="font-display text-xl leading-tight">Hent Swingkings på din telefon</p>
-                <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-slate-500">
-                  <Bolt className="h-3.5 w-3.5" /> Det tager under et minut
-                </p>
-              </div>
-            </div>
+            <p className="mb-4 font-display text-xl leading-tight">Hent Swingkings på din telefon</p>
             <Pitch />
             <div className="mt-5">
-              <InstallOrMove serverGuide={serverGuide} onInstalled={() => setDone(true)} />
+              <OpenOrInstall serverGuide={serverGuide} onInstalled={() => setDone(true)} />
             </div>
-            {install.installed ? (
-              <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                Har du allerede appen? Så åbn Swingkings fra din hjemmeskærm.
+            {!install.installed && isIosGuide(install.guide) && (
+              <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                På iPhone skal du logge ind én gang til, når du åbner appen første gang.
               </p>
-            ) : (
-              isIosGuide(install.guide) && (
-                <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  På iPhone skal du logge ind én gang til, når du åbner appen første gang.
-                </p>
-              )
             )}
           </>
         )}
