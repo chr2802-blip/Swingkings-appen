@@ -156,7 +156,7 @@ test("a coach sends a reminder to the players ticked, opening MobilePay with the
   const { team, admin, anna, bo } = await squad();
   await db.team.update({ where: { id: team.id }, data: { mobilePayLink: "https://qr.mobilepay.dk/box/b865a6da-62a7-4360-a406-b39a192c757e/pay-in", duesKr: 600 } });
   for (const who of [anna, bo]) {
-    await db.pushSubscription.create({ data: { userId: who.id, endpoint: `https://8.8.8.8/push/${who.name}`, p256dh: "B".repeat(87), auth: "a".repeat(22) } });
+    await db.pushSubscription.create({ data: { userId: who.id, endpoint: `https://fcm.googleapis.com/fcm/send/${who.name}`, p256dh: "B".repeat(87), auth: "a".repeat(22) } });
   }
   await loginAs(admin);
   await page.goto("/hold/besked");

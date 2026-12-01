@@ -31,8 +31,8 @@ import { afterQueue, runAfter } from "../helpers/next-mocks";
 import { expectRedirectToLogin } from "../helpers/expect";
 
 const keys = { p256dh: "B".repeat(87), auth: "a".repeat(22) };
-// An IP literal on the public internet: checked without a DNS lookup.
-const endpoint = (n: number) => `https://8.8.8.8/push/${n}`;
+// A push service's address: only those are saved and sent to.
+const endpoint = (n: number) => `https://fcm.googleapis.com/fcm/send/${n}`;
 
 function subscribe(userId: string, n: number) {
   return prisma.pushSubscription.create({ data: { userId, endpoint: endpoint(n), ...keys } });
@@ -71,11 +71,31 @@ describe("saveSubscription", () => {
     expect(await prisma.pushSubscription.count()).toBe(10);
   });
 
-  it("refuses an endpoint that is not https on the public internet, and keys a browser would not send", async () => {
+  it("refuses an endpoint that is not a known push service, and keys a browser would not send", async () => {
     await signIn(await makeUser());
-    for (const bad of ["http://8.8.8.8/push", "https://127.0.0.1/push", "https://[::1]/push", "https://localhost/push", "https://10.0.0.5/push", "ikke-en-url"]) {
+    for (const bad of [
+      "http://fcm.googleapis.com/fcm/send/1",
+      "https://8.8.8.8/push",
+      "https://example.com/push",
+      "https://fcm.googleapis.com.example.com/push",
+      "https://evilpush.apple.com/push",
+      "https://fcm.googleapis.com:8443/fcm/send/1",
+      "https://user@fcm.googleapis.com/fcm/send/1",
+      "https://127.0.0.1/push",
+      "https://localhost/push",
+      "ikke-en-url",
+    ]) {
       expect(await saveSubscription({ endpoint: bad, keys }), bad).toBe(false);
     }
+    for (const good of [
+      "https://web.push.apple.com/QAbc",
+      "https://api.push.apple.com/x",
+      "https://updates.push.services.mozilla.com/wpush/v2/x",
+      "https://wns2-db5p.notify.windows.com/w/?token=x",
+    ]) {
+      expect(await saveSubscription({ endpoint: good, keys }), good).toBe(true);
+    }
+    await prisma.pushSubscription.deleteMany();
     expect(await saveSubscription({ endpoint: endpoint(1), keys: { p256dh: "kort", auth: keys.auth } })).toBe(false);
     expect(await saveSubscription({ endpoint: endpoint(1), keys: { p256dh: keys.p256dh, auth: "<script>" } })).toBe(false);
     expect(await prisma.pushSubscription.count()).toBe(0);
@@ -117,11 +137,32 @@ describe("sendPushToUsers", () => {
     expect(await sendPushToUsers([], { title: "x", body: "x" })).toBe(0);
   });
 
-  it("sends a test notification to the caller", async () => {
+  it("never sends to an endpoint that is not a known push service, and forgets it", async () => {
+    const anna = await makeUser();
+    await subscribe(anna.id, 1);
+    // Saved before the push services were the only ones allowed.
+    await prisma.pushSubscription.create({ data: { userId: anna.id, endpoint: "https://10.0.0.5/push", ...keys } });
+    expect(await sendPushToUsers([anna.id], { title: "Hej", body: "Test" })).toBe(1);
+    expect(push.sent.map((s) => s.endpoint)).toEqual([endpoint(1)]);
+    expect((await prisma.pushSubscription.findMany({ select: { endpoint: true } })).map((s) => s.endpoint)).toEqual([endpoint(1)]);
+  });
+
+  it("sends a test notification to the caller, a few times a quarter of an hour", async () => {
     const anna = await makeUser();
     await subscribe(anna.id, 1);
     await signIn(anna);
+    for (let i = 0; i < 5; i++) expect(await sendTestPush()).toBe(1);
+    expect(await sendTestPush()).toBeNull();
+    expect(push.sent).toHaveLength(5);
+    // Counted per person: somebody else may still test theirs.
+    const bo = await makeUser({ name: "Bo" });
+    await subscribe(bo.id, 2);
+    await signIn(bo);
     expect(await sendTestPush()).toBe(1);
+  });
+
+  it("sends no test without a session", async () => {
+    await expectRedirectToLogin(() => sendTestPush());
   });
 });
 

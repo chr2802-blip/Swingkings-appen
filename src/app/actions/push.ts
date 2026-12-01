@@ -3,8 +3,8 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { assertPublicUrl } from "@/lib/safe-fetch";
-import { sendPushToUsers } from "@/lib/push";
+import { isKnownPushService, sendPushToUsers } from "@/lib/push";
+import { takeAttempt } from "@/lib/rate-limit";
 
 /**
  * A push endpoint is issued by the browser's push service and is only known to the
@@ -15,11 +15,12 @@ import { sendPushToUsers } from "@/lib/push";
  * Removing is different — there is no case for deleting a subscription that is not
  * yours, so that is scoped to the caller.
  *
- * **The endpoint is a URL this server will POST to**, whenever something happens on the team, and it arrives as an argument anybody signed in can send. So it
- * is held to what a push service's address is — https, on the public internet, by name
- * and by every address the name resolves to (`assertPublicUrl`) — and the keys to what a
- * browser hands out. Anything else is not saved: a URL pointing back into the server's
- * own network would otherwise have the reminder job knocking on it daily.
+ * **The endpoint is a URL this server will POST to**, whenever something happens on the
+ * team, and it arrives as an argument anybody signed in can send. So it is held to the push
+ * services browsers actually use (`isKnownPushService`) and the keys to what a browser hands
+ * out. Anything else is not saved — and one already saved is dropped when it would be sent
+ * to (`sendPushToUsers`): a URL pointing back into the server's own network would otherwise
+ * have the reminder job knocking on it daily.
  */
 /** Phones, tablets and laptops somebody may be notified on. */
 const MAX_SUBSCRIPTIONS_PER_USER = 10;
@@ -33,25 +34,13 @@ const subscriptionSchema = z.object({
   }),
 });
 
-/** Whether a push endpoint is one this server may send to. */
-async function publicEndpoint(endpoint: string): Promise<boolean> {
-  try {
-    const url = new URL(endpoint);
-    if (url.protocol !== "https:") return false;
-    await assertPublicUrl(url);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function saveSubscription(raw: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 }): Promise<boolean> {
   const user = await requireUser();
   const parsed = subscriptionSchema.safeParse(raw);
-  if (!parsed.success || !(await publicEndpoint(parsed.data.endpoint))) return false;
+  if (!parsed.success || !isKnownPushService(parsed.data.endpoint)) return false;
   const subscription = parsed.data;
 
   // A device or two per person is what there is; past that, the oldest make room, so one
@@ -90,8 +79,11 @@ export async function removeSubscription(endpoint: string) {
   await prisma.pushSubscription.deleteMany({ where: { endpoint, userId: user.id } });
 }
 
-export async function sendTestPush() {
+/** How many devices heard it, or null when too many were sent just now (`push-test`). */
+export async function sendTestPush(): Promise<number | null> {
   const user = await requireUser();
+  const limit = await takeAttempt("push-test", user.id);
+  if (!limit.allowed) return null;
   const delivered = await sendPushToUsers([user.id], {
     title: "Swingkings",
     body: "Notifikationer virker. Ses på banen!",

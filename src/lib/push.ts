@@ -44,9 +44,12 @@ export async function sendPushToUsers(
 ) {
   if (!configurePush() || userIds.length === 0) return 0;
 
-  const subscriptions = (await prisma.pushSubscription.findMany({ where: { userId: { in: userIds } } })).filter(
-    (sub) => !payload.quiet || !isApplePush(sub.endpoint),
-  );
+  const all = await prisma.pushSubscription.findMany({ where: { userId: { in: userIds } } });
+  // Saved before only the push services were allowed, or written by hand: never posted to,
+  // and forgotten.
+  const unknown = all.filter((sub) => !isKnownPushService(sub.endpoint));
+  if (unknown.length > 0) await prisma.pushSubscription.deleteMany({ where: { id: { in: unknown.map((sub) => sub.id) } } });
+  const subscriptions = all.filter((sub) => isKnownPushService(sub.endpoint) && (!payload.quiet || !isApplePush(sub.endpoint)));
 
   let delivered = 0;
   await Promise.all(
@@ -68,6 +71,26 @@ export async function sendPushToUsers(
   );
 
   return delivered;
+}
+
+/**
+ * The push services browsers subscribe with: Google's (Chrome, Edge on Android, Samsung
+ * Internet, Opera), Apple's, Mozilla's and Microsoft's. A push endpoint is a URL this server
+ * POSTs to, sent by the browser, so anything else is not a push service and is never saved
+ * or sent to — not an address of the server's own network, not anybody's web server.
+ */
+const PUSH_HOSTS = ["fcm.googleapis.com", "updates.push.services.mozilla.com"];
+const PUSH_HOST_SUFFIXES = [".push.apple.com", ".notify.windows.com"];
+
+export function isKnownPushService(endpoint: string) {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:" || url.port !== "" || url.username !== "" || url.password !== "") return false;
+    const host = url.hostname.toLowerCase();
+    return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return false;
+  }
 }
 
 /** Safari's push service, which shows every push as a new alert. */
