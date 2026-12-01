@@ -9,6 +9,7 @@ import { pruneClubAdmins } from "@/lib/clubs";
 import { hashPassword, requireSuperAdmin, requireTeamUser, requireUser } from "@/lib/auth";
 import { assertTeamAdmin, canAccessTeam, canAdministerTeam } from "@/lib/access";
 import { generateTemporaryPassword } from "@/lib/account";
+import { takeAttempt } from "@/lib/rate-limit";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { field, readForm, requiredText, shirtNumber, wholeNumber } from "@/lib/form";
 import { generateLinkToken, hashLinkToken, joinPath } from "@/lib/invite-links";
@@ -267,6 +268,11 @@ export async function resetMemberPassword(_prev: ActionResult, formData: FormDat
   if (!target.memberships.every((m) => canAdministerTeam(user, m.teamId))) {
     return fail(`${target.name} er også på et hold, du ikke er admin på. Bed super admin om at nulstille den.`);
   }
+
+  // Each one ends somebody's sessions and locks them out until they get the new password:
+  // a handful an hour per admin is plenty, and a stolen admin session cannot sweep the team.
+  const limit = await takeAttempt("reset", user.id);
+  if (!limit.allowed) return fail(`Du har nulstillet mange adgangskoder på kort tid. Prøv igen om ${limit.retryAfterMinutes} min.`);
 
   const password = generateTemporaryPassword();
   await prisma.user.update({

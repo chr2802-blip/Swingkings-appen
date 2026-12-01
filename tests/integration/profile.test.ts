@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser, verifyPassword } from "@/lib/auth";
 import { changePassword, updateProfile } from "@/app/actions/profile";
 import { PHOTO_FIELD, TEST_PASSWORD, formData, joinTeam, makeMember, makePhoto, makeTeam, makeUser, signIn } from "../helpers/factories";
-import { cookieStore, SESSION_COOKIE_NAME } from "../helpers/next-mocks";
+import { cookieStore, SESSION_COOKIE_NAME, setClientIp } from "../helpers/next-mocks";
 import { expectRedirectToLogin } from "../helpers/expect";
 
 describe("updateProfile", () => {
@@ -129,5 +129,37 @@ describe("changePassword", () => {
       error: "Den nye adgangskode skal være mindst 8 tegn.",
     });
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).tokenVersion).toBe(0);
+  });
+
+  it("stops guessing the current password after eight wrong ones, even the right one, and forgets them once right", async () => {
+    const user = await makeUser({ name: "Anna" });
+    await signIn(user);
+    for (let i = 0; i < 3; i++) await changePassword(undefined, formData({ current: "forkert", next: "et-helt-nyt-kodeord" }));
+    // Right: the count starts again.
+    expect((await changePassword(undefined, formData({ current: TEST_PASSWORD, next: "et-helt-nyt-kodeord" })))?.ok).toBe(true);
+    expect(await prisma.loginAttempt.count()).toBe(0);
+
+    for (let i = 0; i < 8; i++) {
+      expect(await changePassword(undefined, formData({ current: `forkert-${i}`, next: "et-tredje-kodeord" }))).toEqual({
+        ok: false,
+        error: "Den nuværende adgangskode er forkert.",
+      });
+    }
+    // From another address too: it is the person that is counted.
+    setClientIp("198.51.100.8");
+    expect(await changePassword(undefined, formData({ current: "et-helt-nyt-kodeord", next: "et-tredje-kodeord" }))).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^For mange forkerte forsøg\. Prøv igen om \d+ min\.$/),
+    });
+    expect(await verifyPassword("et-helt-nyt-kodeord", (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).passwordHash)).toBe(true);
+
+    // Somebody else is not held up.
+    const bo = await makeUser({ name: "Bo" });
+    await signIn(bo);
+    expect((await changePassword(undefined, formData({ current: TEST_PASSWORD, next: "et-helt-nyt-kodeord" })))?.ok).toBe(true);
+  });
+
+  it("needs a session", async () => {
+    await expectRedirectToLogin(() => changePassword(undefined, formData({ current: TEST_PASSWORD, next: "et-helt-nyt-kodeord" })));
   });
 });

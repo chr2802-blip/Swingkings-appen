@@ -61,6 +61,33 @@ describe("login", () => {
     expect(answers.filter((a) => a?.error?.startsWith("For mange forsøg")).length).toBeGreaterThanOrEqual(12);
   });
 
+  it("stops guesses at one account spread over many addresses, at thirty an hour, and only for that account", async () => {
+    await makeUser({ email: "anna@test.dk" });
+    await makeUser({ email: "bo@test.dk" });
+    for (let i = 0; i < 30; i++) {
+      setClientIp(`198.51.100.${i + 1}`);
+      expect(await attempt("anna@test.dk", "forkert")).toEqual({ error: "Forkert e-mail eller adgangskode." });
+    }
+    setClientIp("203.0.113.200");
+    expect((await attempt("anna@test.dk", TEST_PASSWORD))?.error).toMatch(/^For mange forsøg\. Prøv igen om \d+ min\.$/);
+    expect(hasSessionCookie()).toBe(false);
+    // The same address, another account: let in.
+    await expectRedirect(() => attempt("bo@test.dk", TEST_PASSWORD), "/oversigt");
+  });
+
+  it("counts wrong passwords given when joining with an existing account against the same account", async () => {
+    await makeUser({ email: "anna@test.dk" });
+    const team = await makeTeam();
+    const coach = await makeMember(team.id, "Træner", "ADMIN");
+    const { token } = await makeInviteLink({ teamId: team.id, createdById: coach.id, maxUses: 50 });
+    for (let i = 0; i < 30; i++) {
+      setClientIp(`198.51.100.${i + 1}`);
+      await joinWithLink(undefined, formData({ token, email: "anna@test.dk", name: "Anna", password: "forkert-kodeord" }));
+    }
+    setClientIp("203.0.113.201");
+    expect((await attempt("anna@test.dk", TEST_PASSWORD))?.error).toMatch(/^For mange forsøg/);
+  });
+
   it("forgets the failures once somebody gets in", async () => {
     await makeUser({ email: "anna@test.dk" });
     for (let i = 0; i < 3; i++) await attempt("anna@test.dk", "forkert");
