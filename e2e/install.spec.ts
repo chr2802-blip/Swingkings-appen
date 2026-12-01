@@ -55,6 +55,34 @@ test.describe("in a phone's browser", () => {
     await expect(page.getByRole("link", { name: /^Åbn i/ })).toHaveCount(0);
   });
 
+  test("the gate says only what matters: no app picture, no minute, no App Store, no home screen note", async ({ page, loginAs }) => {
+    const { anna } = await squad();
+    await loginAs(anna);
+    await page.goto("/oversigt");
+    await expect(page.getByText("Hent Swingkings på din telefon")).toBeVisible();
+    await expect(page.getByText("Ligger på hjemmeskærmen og åbner som en rigtig app")).toBeVisible();
+    await expect(page.getByText("Det tager under et minut")).toHaveCount(0);
+    await expect(page.getByText(/App Store/)).toHaveCount(0);
+    await expect(page.getByText(/Har du allerede appen/)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Åbn appen" })).toHaveCount(0);
+  });
+
+  test("with the app already on the phone, the gate and /hent-appen open it instead", async ({ page, loginAs }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "getInstalledRelatedApps", {
+        value: () => Promise.resolve([{ platform: "webapp", url: `${location.origin}/manifest.webmanifest` }]),
+      });
+    });
+    const { anna } = await squad();
+    await loginAs(anna);
+    for (const path of ["/oversigt", "/hent-appen"]) {
+      await page.goto(path);
+      const open = page.getByRole("link", { name: "Åbn appen" });
+      await expect(open).toHaveAttribute("href", /^intent:\/\/[^/]+\/oversigt#Intent;scheme=http;action=android\.intent\.action\.VIEW;end$/);
+      await expect(page.getByRole("button", { name: "Hent appen" })).toHaveCount(0);
+    }
+  });
+
   test("the login page in Chrome on Android says nothing about browsers", async ({ page }) => {
     await page.goto("/login");
     await expect(page.getByLabel("E-mail")).toBeVisible();
