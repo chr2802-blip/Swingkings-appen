@@ -1,5 +1,6 @@
 import { test, expect } from "./helpers/fixtures";
-import { squad } from "./helpers/database";
+import { createHash, randomBytes } from "node:crypto";
+import { db, squad } from "./helpers/database";
 
 const IPHONE_CHROME =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.119 Mobile/15E148 Safari/604.1";
@@ -34,7 +35,8 @@ test.describe("in a phone's browser", () => {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: "Hej Anna!" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Hent appen" })).toBeVisible();
-      await expect(page.getByText(team.name)).toBeHidden();
+      // The app is drawn behind the gate, but not shown.
+      await expect(page.getByText(team.name, { exact: true })).toBeHidden();
     }
     await page.getByRole("button", { name: "Log ud" }).click();
     await expect(page).toHaveURL(/\/login$/);
@@ -77,7 +79,17 @@ test.describe("in Messenger on an iPhone", () => {
   test.use({ installedApp: false, userAgent: MESSENGER_IPHONE });
 
   test("an invitation link opens in Safari with one press", async ({ page }) => {
-    const token = "x".repeat(43);
+    const { team, admin } = await squad();
+    const token = randomBytes(32).toString("base64url");
+    await db.inviteLink.create({
+      data: {
+        teamId: team.id,
+        tokenHash: createHash("sha256").update(token).digest("hex"),
+        maxUses: 5,
+        expiresAt: new Date(Date.now() + 7 * 86_400_000),
+        createdById: admin.id,
+      },
+    });
     await page.goto(`/join/${token}`);
     const notice = page.getByRole("note");
     await expect(notice).toContainText("Du er ikke i Safari");
