@@ -18,10 +18,17 @@ const HOUR_MS = 60 * 60 * 1000;
  * hour. A whole team signing up on the clubhouse wifi is a dozen or so; a script making
  * accounts is stopped at fifteen, and the link's own `maxUses` caps it whatever the address.
  * `join-link` counts accounts created through one link in an hour, from any address.
+ *
+ * `login` counts wrong passwords per address and email; `account` counts them per email
+ * alone, from any address, through every door that asks an account's password (login,
+ * joining with an existing account) — 30 an hour, so guesses spread over many addresses
+ * still stop. `password` counts the password asked again of somebody signed in (changing
+ * it, deleting the account), per person. `reset` counts the temporary passwords an admin
+ * hands out, per admin, and `push-test` the test notifications somebody sends themselves.
  */
-const MAX_ATTEMPTS: Record<string, number> = { photo: 60, chat: 120, signup: 15, "join-link": 30 };
+const MAX_ATTEMPTS: Record<string, number> = { photo: 60, chat: 120, signup: 15, "join-link": 30, account: 30, reset: 10, "push-test": 5 };
 const DEFAULT_MAX_ATTEMPTS = 8;
-const WINDOW_MS: Record<string, number> = { signup: HOUR_MS, "join-link": HOUR_MS };
+const WINDOW_MS: Record<string, number> = { signup: HOUR_MS, "join-link": HOUR_MS, account: HOUR_MS, reset: HOUR_MS };
 /** The longest window of any scope: rows older than this count for nothing. */
 const LONGEST_WINDOW_MS = Math.max(DEFAULT_WINDOW_MS, ...Object.values(WINDOW_MS));
 
@@ -34,10 +41,11 @@ export function attemptWindowMs(scope: string): number {
 }
 
 /**
- * Scopes counted per thing rather than per thing and address: a link's sign-ups are
- * limited however many addresses they come from.
+ * Scopes counted per thing rather than per thing and address: a link's sign-ups, an
+ * account's wrong passwords and what one signed-in person does are limited however many
+ * addresses they come from.
  */
-const ANY_ADDRESS = new Set(["join-link"]);
+const ANY_ADDRESS = new Set(["join-link", "account", "password", "reset", "push-test"]);
 
 /**
  * Attempts are keyed by a hash of scope + client IP + identifier, so the table never

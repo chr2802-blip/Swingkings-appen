@@ -19,7 +19,7 @@ const BOX = "https://qr.mobilepay.dk/box/b865a6da-62a7-4360-a406-b39a192c757e/pa
 const keys = { p256dh: "B".repeat(87), auth: "a".repeat(22) };
 
 function subscribe(userId: string, name: string) {
-  return prisma.pushSubscription.create({ data: { userId, endpoint: `https://8.8.8.8/push/${name}`, ...keys } });
+  return prisma.pushSubscription.create({ data: { userId, endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, ...keys } });
 }
 
 const notice = (fields: Record<string, string | string[]> = {}) =>

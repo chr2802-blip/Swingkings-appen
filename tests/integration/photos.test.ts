@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { discardPhoto, discardPhotos, discardReplaced, readPhotoChoice, readPhotoChoices, storePhoto, sweepUnclaimedPhotos } from "@/lib/photos";
 import { createPost, deleteChatMessage, sendChatMessage } from "@/app/actions/social";
@@ -131,6 +131,29 @@ describe("GET /api/photos/<id>", () => {
     expect((await fetchPhoto("findes-ikke")).status).toBe(404);
   });
 
+  it("never reads a picture's bytes out of the database for somebody who may not see it", async () => {
+    const { team, anna } = await makeSquad();
+    const outsider = await makeSquad("Andre");
+    const photo = await makePhoto(team.id);
+    const reads = vi.spyOn(prisma.photo, "findUnique");
+    const readBytes = () =>
+      reads.mock.calls.filter(([args]) => {
+        const select = (args as { select?: Record<string, unknown> }).select ?? {};
+        return "bytes" in select || "thumbBytes" in select;
+      }).length;
+    try {
+      await signIn(outsider.anna);
+      for (const thumb of [false, true]) expect((await fetchPhoto(photo.id, thumb)).status).toBe(404);
+      expect(readBytes()).toBe(0);
+      // Somebody who may see it gets the bytes, read once the check is passed.
+      await signIn(anna);
+      expect((await fetchPhoto(photo.id, true)).status).toBe(200);
+      expect(readBytes()).toBe(1);
+    } finally {
+      reads.mockRestore();
+    }
+  });
+
   it("serves a person's own picture to anybody who shares a team with them", async () => {
     const first = await makeTeam("Første");
     const second = await makeTeam("Anden");
@@ -157,6 +180,29 @@ describe("GET /api/photos/<id>", () => {
     expect((await fetchPhoto(teamPicture.id)).status).toBe(200);
     expect((await fetchPhoto(avatar.id)).status).toBe(200);
     expect((await fetchPhoto("findes-ikke")).status).toBe(404);
+  });
+
+  it("never reads a picture's bytes out of the database for somebody who may not see it", async () => {
+    const { team, anna } = await makeSquad();
+    const outsider = await makeSquad("Andre");
+    const photo = await makePhoto(team.id);
+    const reads = vi.spyOn(prisma.photo, "findUnique");
+    const readBytes = () =>
+      reads.mock.calls.filter(([args]) => {
+        const select = (args as { select?: Record<string, unknown> }).select ?? {};
+        return "bytes" in select || "thumbBytes" in select;
+      }).length;
+    try {
+      await signIn(outsider.anna);
+      for (const thumb of [false, true]) expect((await fetchPhoto(photo.id, thumb)).status).toBe(404);
+      expect(readBytes()).toBe(0);
+      // Somebody who may see it gets the bytes, read once the check is passed.
+      await signIn(anna);
+      expect((await fetchPhoto(photo.id, true)).status).toBe(200);
+      expect(readBytes()).toBe(1);
+    } finally {
+      reads.mockRestore();
+    }
   });
 });
 

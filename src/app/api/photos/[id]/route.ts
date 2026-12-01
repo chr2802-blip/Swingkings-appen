@@ -17,9 +17,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!user) return new Response("Not found", { status: 404 });
 
   const thumb = new URL(request.url).searchParams.get("size") === "thumb";
-  const photo = thumb
-    ? await prisma.photo.findUnique({ where: { id }, select: { teamId: true, contentType: true, storageKey: true, thumbBytes: true } })
-    : await prisma.photo.findUnique({ where: { id }, select: { teamId: true, contentType: true, storageKey: true, bytes: true } });
+  // Who may see it is asked first, of the row without its bytes: a picture somebody may not
+  // see is never read out of the database. Reached by id across teams on purpose, then checked.
+  const photo = await prisma.photo.findUnique({ where: { id }, select: { teamId: true, contentType: true, storageKey: true } });
   if (!photo) return new Response("Not found", { status: 404 });
 
   const teamIds = user.teams.map((team) => team.id);
@@ -62,8 +62,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return new Response(object.body, { headers });
   }
 
-  const bytes = "thumbBytes" in photo ? photo.thumbBytes : photo.bytes;
-  if (!bytes) return new Response("Not found", { status: 404 });
+  const stored = thumb
+    ? (await prisma.photo.findUnique({ where: { id }, select: { thumbBytes: true } }))?.thumbBytes
+    : (await prisma.photo.findUnique({ where: { id }, select: { bytes: true } }))?.bytes;
+  if (!stored) return new Response("Not found", { status: 404 });
+  const bytes = stored;
   headers["content-length"] = String(bytes.length);
   return new Response(new Uint8Array(bytes), { headers });
 }

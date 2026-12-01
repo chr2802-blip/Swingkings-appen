@@ -358,7 +358,7 @@ function CopyLink() {
   );
 }
 
-export function InstallGuide({
+function InstallGuide({
   open,
   onClose,
   guide,
@@ -451,7 +451,7 @@ export function InstallGuide({
  * "Hent appen". Android: Chrome's own prompt when it has one, the guide when not.
  * iPhone: the guide.
  */
-export function InstallButton({
+function InstallButton({
   serverGuide,
   size = "large",
   variant = "primary",
@@ -685,7 +685,7 @@ function useRightBrowser() {
  * "Åbn i Safari" / "Åbn i Chrome": a page of ours in the phone's own browser, with one
  * press. `path` is where to land there; by default the page we are on.
  */
-export function OpenInRightBrowser({ browser, path }: { browser: RightBrowser; path?: string }) {
+function OpenInRightBrowser({ browser, path }: { browser: RightBrowser; path?: string }) {
   const [href, setHref] = useState<string | undefined>(undefined);
   useEffect(() => {
     setHref(openInHref(new URL(path ?? window.location.href, window.location.href).href, browser));

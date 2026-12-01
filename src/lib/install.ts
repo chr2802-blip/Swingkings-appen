@@ -25,7 +25,7 @@ export type Guide =
 
 const IN_APP = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|MessengerForiOS|Snapchat|TikTok|musical_ly|Bytedance|LinkedInApp|Line\/|GSA\/|Twitter|Pinterest/i;
 
-export function isIos(ua: string, maxTouchPoints = 0) {
+function isIos(ua: string, maxTouchPoints = 0) {
   return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && maxTouchPoints > 1);
 }
 

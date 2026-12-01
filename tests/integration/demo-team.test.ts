@@ -102,14 +102,17 @@ describe("createDemoTeam", () => {
     const team = await createDemoTeam();
     const polls = await prisma.poll.findMany({ where: { teamId: team.id, anonymous: true }, orderBy: { createdAt: "asc" } });
     expect(polls.map((poll) => poll.question)).toEqual(["Træningslejr til foråret?", "Hvornår skal vi holde fest?"]);
-    expect(await prisma.pollVote.count({ where: { poll: { teamId: team.id, anonymous: true }, voterId: { not: null } } })).toBe(0);
+    // No vote rows at all: a count on each answer.
+    expect(await prisma.pollVote.count({ where: { poll: { teamId: team.id, anonymous: true } } })).toBe(0);
     const [camp, party] = polls;
+    const counted = async (pollId: string) =>
+      (await prisma.pollOption.findMany({ where: { pollId }, select: { anonymousVotes: true } })).reduce((sum, o) => sum + o.anonymousVotes, 0);
     // One answer each: as many votes as people who voted.
     expect(await prisma.pollBallot.count({ where: { pollId: camp!.id } })).toBe(15);
-    expect(await prisma.pollVote.count({ where: { pollId: camp!.id } })).toBe(15);
+    expect(await counted(camp!.id)).toBe(15);
     // Several answers allowed: more votes than voters, never more than every voter choosing everything.
     expect(await prisma.pollBallot.count({ where: { pollId: party!.id } })).toBe(10);
-    expect(await prisma.pollVote.count({ where: { pollId: party!.id } })).toBe(17);
+    expect(await counted(party!.id)).toBe(17);
   });
 
   it("names the voter on every vote in an open poll, one vote each, for a player who is an answer", async () => {

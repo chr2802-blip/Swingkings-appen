@@ -114,7 +114,7 @@ function OurCrest() {
 }
 
 /** A shield with the opponent's letters on it, in colours their name always gets. */
-export function OpponentCrest({ name, className = "h-14 w-14" }: { name: string; className?: string }) {
+function OpponentCrest({ name, className = "h-14 w-14" }: { name: string; className?: string }) {
   const { field, text } = crestColours(name);
   const letters = crestInitials(name);
   return (

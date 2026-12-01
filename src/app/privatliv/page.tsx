@@ -39,8 +39,9 @@ export default function PrivacyPage() {
             </li>
           </ul>
           <p className="mt-2">
-            Kun folk på dit hold kan se holdets indhold. Ved en <strong>anonym afstemning</strong> gemmes din stemme uden
-            nogen kobling til dig, så heller ikke admin kan se, hvad du stemte.
+            Kun folk på dit hold kan se holdets indhold. Ved en <strong>anonym afstemning</strong> gemmes kun, at du har
+            stemt, og et antal stemmer for hvert svar — ikke hvad du stemte. Derfor kan heller ikke admin se det, og en anonym
+            stemme kan ikke ændres bagefter.
           </p>
           <p className="mt-2">
             Er dit hold en del af en <strong>klub</strong>, kan klubbens admins dele opslag og aktiviteter med holdet. Dine

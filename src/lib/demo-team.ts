@@ -503,10 +503,10 @@ export async function createDemoTeam(options: { password?: string; now?: Date } 
    * An anonymous poll: who voted, and how many votes each answer has — written as two
    * separate things, with nothing in between that says who chose what.
    */
-  const secret = (poll: Asked, voters: Person[], tally: number[]) => {
+  const secret = async (poll: Asked, voters: Person[], tally: number[]) => {
     for (const voter of voters) ballots.push({ pollId: poll.id, userId: voter.id });
     for (const [index, count] of tally.entries()) {
-      for (let n = 0; n < count; n++) votes.push({ pollId: poll.id, optionId: poll.options[index]!.id, voterId: null });
+      await prisma.pollOption.update({ where: { id: poll.options[index]!.id }, data: { anonymousVotes: count } });
     }
   };
   /** Kampens spiller: fourteen played, and the votes lean towards whoever had the day. */
@@ -520,11 +520,11 @@ export async function createDemoTeam(options: { password?: string; now?: Date } 
   await playerOfTheMatch(0, 4.5, "Stem på kampens spiller fra sejren over Hvidovre 🏆", frederik, 9, false);
 
   const camp = await ask(who("Henrik"), 26, "Vi overvejer en træningslejr til foråret. Hvad siger I?", { question: "Træningslejr til foråret?", anonymous: true, closedAt: ago(20) }, [{ text: "Ja, jeg er med" }, { text: "Måske" }, { text: "Nej tak" }]);
-  secret(camp, sample(everybody, 15), [9, 4, 2]);
+  await secret(camp, sample(everybody, 15), [9, 4, 2]);
   const shirt = await ask(jonas, 7, "Vi skal bestille ny udebanetrøje. Flertallet bestemmer.", { question: "Hvilken farve?" }, [{ text: "Sort" }, { text: "Hvid" }, { text: "Orange" }]);
   named(shirt, sample(everybody, 11), () => (random() < 0.5 ? 0 : random() < 0.6 ? 2 : 1));
   const partyDate = await ask(jonas, 3, null, { question: "Hvornår skal vi holde fest?", anonymous: true, multipleChoice: true }, [{ text: "Fredag om to uger" }, { text: "Lørdag om to uger" }, { text: "Lørdag om tre uger" }]);
-  secret(partyDate, sample(everybody, 10), [4, 8, 5]);
+  await secret(partyDate, sample(everybody, 10), [4, 8, 5]);
 
   await prisma.postPhoto.createMany({ data: postPhotos });
   const said = await prisma.postComment.createManyAndReturn({ data: comments, select: { id: true, createdAt: true } });

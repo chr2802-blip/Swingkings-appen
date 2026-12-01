@@ -179,6 +179,7 @@ export async function deletePost(_prev: ActionResult, formData: FormData): Promi
   if (!post) return ok();
   if (!canChangePost(user, user.teamId, post)) return fail("Det er ikke dit opslag.");
   // Found under this team's reach just above: its own post, or a club post shown to it.
+  // eslint-disable-next-line no-restricted-syntax -- found within this team's reach just above: its own post or a club post
   await prisma.post.deleteMany({ where: { id: post.id } });
   // The pictures belonged to this post and nothing else; a club post's are filed where they were uploaded.
   await discardPhotosWhereFiled(post.photos.map((p) => p.photoId));
@@ -215,8 +216,11 @@ export async function editPost(_prev: ActionResult, formData: FormData): Promise
 
   // `PostPhoto` has no team of its own; the post was found under this team's reach just above.
   await prisma.$transaction([
+    // eslint-disable-next-line no-restricted-syntax -- the post was found within this team's reach just above
     prisma.postPhoto.deleteMany({ where: { postId: post.id } }),
+    // eslint-disable-next-line no-restricted-syntax -- the post was found within this team's reach just above
     prisma.postPhoto.createMany({ data: photos.photoIds.map((photoId, position) => ({ postId: post.id, photoId, position })) }),
+    // eslint-disable-next-line no-restricted-syntax -- the post was found within this team's reach just above
     prisma.post.updateMany({ where: { id: post.id }, data: { body: text.data, editedAt: new Date() } }),
   ]);
   // The pictures taken off belonged to this post and nothing else.
@@ -258,6 +262,7 @@ export async function pinPost(_prev: ActionResult, formData: FormData): Promise<
   if (post.clubId && !canAdministerClub(user, post.clubId)) return fail("Klubopslag fastgøres af klubbens admins.");
   const pin = formData.get("pinned") === "on";
   if (pin !== (post.pinnedAt !== null)) {
+    // eslint-disable-next-line no-restricted-syntax -- found within this team's reach just above: its own post or a club post
     await prisma.post.updateMany({ where: { id: post.id }, data: { pinnedAt: pin ? new Date() : null } });
   }
   announceTo(teamsOf(post), FEED_CHANGED);
@@ -284,6 +289,7 @@ export async function vote(_prev: ActionResult, formData: FormData): Promise<Act
 
 /** A poll the team sees — its own, or one on a club post shown to it — with who may look after it. */
 function pollSeenBy<S extends Prisma.PollSelect>(teamId: string, pollId: string, select: S) {
+  // eslint-disable-next-line no-restricted-syntax -- its own poll or a club post's, within this team's reach
   return prisma.poll.findFirst({ where: { AND: [{ id: pollId }, pollsSeenBy(teamId)] }, select });
 }
 
@@ -297,6 +303,7 @@ export async function closePoll(_prev: ActionResult, formData: FormData): Promis
   });
   if (!poll) return fail("Afstemningen findes ikke.");
   if (!canChangePost(user, user.teamId, poll.post)) return fail("Det er ikke din afstemning.");
+  // eslint-disable-next-line no-restricted-syntax -- the poll was found within this team's reach just above
   if (!poll.closedAt) await prisma.poll.updateMany({ where: { id: poll.id }, data: { closedAt: new Date() } });
   announceTo(teamsOf(poll.post), FEED_CHANGED);
   revalidatePath("/oversigt");
@@ -320,6 +327,7 @@ export async function showPollResults(_prev: ActionResult, formData: FormData): 
   if (!poll) return fail("Afstemningen findes ikke.");
   if (!canChangePost(user, user.teamId, poll.post)) return fail("Det er ikke din afstemning.");
   if (!poll.hideResults) return fail("Resultatet er ikke skjult.");
+  // eslint-disable-next-line no-restricted-syntax -- the poll was found within this team's reach just above
   const shown = await prisma.poll.updateMany({ where: { id: poll.id, resultsShownAt: null }, data: { resultsShownAt: new Date() } });
   const teamIds = teamsOf(poll.post);
   if (shown.count > 0) {
@@ -362,6 +370,7 @@ export async function addComment(_prev: ActionResult, formData: FormData): Promi
   let replyTo: { id: string; authorId: string; parent: { id: string; authorId: string } | null } | null = null;
   if (answering) {
     // Only a comment on this very post, which was found under this team's reach above.
+    // eslint-disable-next-line no-restricted-syntax -- a comment has no team; its post was found within this team's reach
     replyTo = await prisma.postComment.findFirst({
       where: { id: answering, postId: post.id },
       select: { id: true, authorId: true, parent: { select: { id: true, authorId: true } } },
@@ -370,6 +379,7 @@ export async function addComment(_prev: ActionResult, formData: FormData): Promi
   }
   const thread = replyTo?.parent ?? replyTo;
 
+  // eslint-disable-next-line no-restricted-syntax -- a comment has no team; its post was found within this team's reach
   await prisma.postComment.create({ data: { postId: post.id, authorId: user.id, body: text.data, parentId: thread?.id ?? null } });
   const preview = text.data.slice(0, 140);
   // Each person hears of it once, in the most particular words that fit them: answered,
@@ -395,6 +405,7 @@ export async function addComment(_prev: ActionResult, formData: FormData): Promi
 
 export async function deleteComment(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requireTeamUser();
+  // eslint-disable-next-line no-restricted-syntax -- a comment has no team; its post is asked within this team's reach
   const comment = await prisma.postComment.findFirst({
     where: { id: field(formData, "id"), post: postsSeenBy(user.teamId) },
     select: { id: true, authorId: true, post: { select: { authorId: true, clubId: true, teamId: true, teams: SHARED_WITH } } },
@@ -403,6 +414,7 @@ export async function deleteComment(_prev: ActionResult, formData: FormData): Pr
   // Whoever wrote it, and whoever looks after the post: the team's admins, or a club post's club admins.
   const looksAfter = comment.post.clubId ? canAdministerClub(user, comment.post.clubId) : canAdministerTeam(user, user.teamId);
   if (comment.authorId !== user.id && !looksAfter) return fail("Det er ikke din kommentar.");
+  // eslint-disable-next-line no-restricted-syntax -- the comment found within this team's reach just above
   await prisma.postComment.delete({ where: { id: comment.id } });
   announceTo(teamsOf(comment.post), FEED_CHANGED);
   revalidatePath("/oversigt");

@@ -9,6 +9,7 @@ import { pruneClubAdmins } from "@/lib/clubs";
 import { hashPassword, requireSuperAdmin, requireTeamUser, requireUser } from "@/lib/auth";
 import { assertTeamAdmin, canAccessTeam, canAdministerTeam } from "@/lib/access";
 import { generateTemporaryPassword } from "@/lib/account";
+import { takeAttempt } from "@/lib/rate-limit";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { field, readForm, requiredText, shirtNumber, wholeNumber } from "@/lib/form";
 import { generateLinkToken, hashLinkToken, joinPath } from "@/lib/invite-links";
@@ -232,6 +233,7 @@ export async function removeMember(_prev: ActionResult, formData: FormData): Pro
   // Their open jobs on this team go back to nobody, rather than waiting on somebody gone.
   await prisma.$transaction([
     db.teamMember.deleteMany({ where: { userId } }),
+    // eslint-disable-next-line no-restricted-syntax -- assignees carry no teamId; the task's team is named in the filter
     prisma.taskAssignee.deleteMany({ where: { userId, task: { teamId: user.teamId, ...openTask() } } }),
   ]);
   // A club admin is always a player on one of the club's teams: off the last, the role goes.
@@ -267,6 +269,11 @@ export async function resetMemberPassword(_prev: ActionResult, formData: FormDat
   if (!target.memberships.every((m) => canAdministerTeam(user, m.teamId))) {
     return fail(`${target.name} er også på et hold, du ikke er admin på. Bed super admin om at nulstille den.`);
   }
+
+  // Each one ends somebody's sessions and locks them out until they get the new password:
+  // a handful an hour per admin is plenty, and a stolen admin session cannot sweep the team.
+  const limit = await takeAttempt("reset", user.id);
+  if (!limit.allowed) return fail(`Du har nulstillet mange adgangskoder på kort tid. Prøv igen om ${limit.retryAfterMinutes} min.`);
 
   const password = generateTemporaryPassword();
   await prisma.user.update({
@@ -304,7 +311,7 @@ export async function deleteTeam(_prev: ActionResult, formData: FormData): Promi
   await requireSuperAdmin();
   const id = field(formData, "teamId");
   // The rows go with the team; the objects in storage do not, so their names are read first.
-  const stored = await prisma.photo.findMany({ where: { teamId: id, storageKey: { not: null } }, select: { storageKey: true } });
+  const stored = await teamDb(id).photo.findMany({ where: { storageKey: { not: null } }, select: { storageKey: true } });
   const club = await prisma.team.findUnique({ where: { id }, select: { clubId: true } });
   await prisma.team.deleteMany({ where: { id } });
   await removeStored(stored.map((photo) => photo.storageKey));

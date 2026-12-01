@@ -48,9 +48,11 @@ const eslintConfig = [
     rules: { "no-restricted-syntax": ["error", ...EFFECTS] },
   },
   {
-    // Pages and components are where a forgotten `where: { teamId }` would show one team
-    // another's data. They read team-scoped models through `teamDb`.
-    files: ["src/app/**/page.tsx", "src/app/**/layout.tsx", "src/components/**/*.tsx"],
+    // Pages, components and actions are where a forgotten `where: { teamId }` would show or
+    // change one team's data for another. They read team-scoped models through `teamDb`; a
+    // line that crosses teams on purpose (a club's, the super admin's) says why in an
+    // `eslint-disable-next-line no-restricted-syntax -- …`.
+    files: ["src/app/**/page.tsx", "src/app/**/layout.tsx", "src/components/**/*.tsx", "src/app/actions/**/*.ts", "src/app/actions/**/*.tsx"],
     rules: { "no-restricted-syntax": ["error", ...TENANCY, ...EFFECTS] },
   },
 ];

@@ -2,7 +2,7 @@ import { after } from "next/server";
 import type { NotificationCategory } from "@prisma/client";
 import { prisma } from "./prisma";
 import { teamDb } from "./team-db";
-import { sendPushToUsers } from "./push";
+import { sendPushes } from "./push";
 import { announce } from "./realtime";
 import { NOTIFIED } from "./realtime-topic";
 import { pushes } from "./notification-categories";
@@ -47,17 +47,39 @@ export const LIST_SIZE = 50;
  * Writes one notification per person (each their own words — an amount, their own page),
  * leaving out the actor, duplicates and anybody not on the team. Says whom to push.
  */
-export async function recordNotifications(
+async function recordNotifications(
   teamId: string,
   actorId: string | null,
   items: (Notice & { userId: string })[],
 ): Promise<Recorded[]> {
   const seen = new Set<string>();
-  const wanted = items.filter((item) => item.userId !== actorId && !seen.has(item.userId) && seen.add(item.userId));
+  return record(
+    teamId,
+    items.filter((item) => item.userId !== actorId && !seen.has(item.userId) && seen.add(item.userId)),
+  );
+}
+
+/**
+ * Reminders of several jobs on one team, each person once per job — a person with two jobs
+ * due hears of both — in one write. The daily job's; nobody caused them.
+ */
+export async function recordTaskReminders(teamId: string, items: (Notice & { userId: string; taskId: string })[]): Promise<Recorded[]> {
+  const seen = new Set<string>();
+  return record(
+    teamId,
+    items.filter((item) => {
+      const key = `${item.userId}:${item.taskId}`;
+      return !seen.has(key) && seen.add(key);
+    }),
+  );
+}
+
+/** Writes the rows, one per item — at most one per person and job — for those on the team. */
+async function record(teamId: string, wanted: (Notice & { userId: string })[]): Promise<Recorded[]> {
   if (wanted.length === 0) return [];
   const db = teamDb(teamId);
   const members = await db.teamMember.findMany({
-    where: { userId: { in: wanted.map((item) => item.userId) } },
+    where: { userId: { in: [...new Set(wanted.map((item) => item.userId))] } },
     select: { userId: true, mutedPush: true },
   });
   const muted = new Map(members.map((m) => [m.userId, m.mutedPush]));
@@ -79,34 +101,34 @@ export async function recordNotifications(
       fineId,
       feedbackId,
     })),
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, taskId: true },
   });
-  const byUser = new Map(rows.map((row) => [row.userId, row]));
+  // Matched back by person and job, not by the order the database returned them in.
+  const byKey = new Map(rows.map((row) => [`${row.userId}:${row.taskId ?? ""}`, row]));
   announce(teamId, NOTIFIED);
-  return created.map(({ id, userId }) => {
-    const { userId: _userId, ...notice } = byUser.get(userId)!;
+  return created.map(({ id, userId, taskId }) => {
+    const { userId: _userId, ...notice } = byKey.get(`${userId}:${taskId ?? ""}`)!;
     void _userId;
     return { id, userId, notice, push: pushes(notice.category, muted.get(userId) ?? [], notice.always) };
   });
 }
 
-/** Sends the pushes for what was recorded; returns how many phones took one. */
+/** Sends the pushes for what was recorded, in one go; returns how many phones took one. */
 export async function pushNotifications(recorded: Recorded[]) {
-  let delivered = 0;
-  await Promise.all(
+  return sendPushes(
     recorded
       .filter((row) => row.push)
-      .map(async ({ id, userId, notice }) => {
-        delivered += await sendPushToUsers([userId], {
+      .map(({ id, userId, notice }) => ({
+        userId,
+        payload: {
           title: notice.title,
           body: notice.body,
           url: notice.url,
           ...(notice.tag ? { tag: notice.tag } : {}),
           notificationId: id,
-        });
-      }),
+        },
+      })),
   );
-  return delivered;
 }
 
 /** Records each person's own notice and pushes it after the response. */

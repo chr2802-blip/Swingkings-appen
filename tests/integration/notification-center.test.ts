@@ -40,7 +40,7 @@ import { expectRedirectToLogin } from "../helpers/expect";
 
 const keys = { p256dh: "B".repeat(87), auth: "a".repeat(22) };
 const subscribe = (userId: string, name: string) =>
-  prisma.pushSubscription.create({ data: { userId, endpoint: `https://8.8.8.8/push/${name}`, ...keys } });
+  prisma.pushSubscription.create({ data: { userId, endpoint: `https://fcm.googleapis.com/fcm/send/${name}`, ...keys } });
 /** Who got a push, by the name they subscribed under. */
 const pushedTo = () => push.sent.map((s) => s.endpoint.split("/").pop()).sort();
 

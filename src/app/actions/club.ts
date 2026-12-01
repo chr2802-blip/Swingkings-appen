@@ -62,6 +62,7 @@ export async function deleteClub(_prev: ActionResult, formData: FormData): Promi
   await requireSuperAdmin();
   const id = field(formData, "clubId");
   if (await prisma.team.count({ where: { clubId: id } })) return fail("Klubben har hold. Flyt eller slet dem først.");
+  // eslint-disable-next-line no-restricted-syntax -- a club's posts have no team; the super admin's
   const photos = await prisma.postPhoto.findMany({ where: { post: { clubId: id } }, select: { photoId: true } });
   await prisma.club.deleteMany({ where: { id } });
   await discardPhotosWhereFiled(photos.map((p) => p.photoId));
@@ -88,6 +89,7 @@ export async function addClubAdmin(_prev: ActionResult, formData: FormData): Pro
   const clubId = field(formData, "clubId");
   const userId = field(formData, "userId");
   if (!(await prisma.club.count({ where: { id: clubId } }))) return fail("Klubben findes ikke.");
+  // eslint-disable-next-line no-restricted-syntax -- a club's teams, asked by the club
   if (!(await prisma.teamMember.count({ where: { userId, team: { clubId } } }))) {
     return fail("En klubadmin skal spille på et af klubbens hold.");
   }
@@ -136,6 +138,7 @@ export async function createClubPost(_prev: ActionResult, formData: FormData): P
   const poll = read.poll;
   if (!text.data && photos.photoIds.length === 0 && !poll) return fail("Vælg billeder, skriv noget eller lav en afstemning.");
 
+  // eslint-disable-next-line no-restricted-syntax -- a club post has no team of its own
   const post = await prisma.post.create({
     data: {
       clubId: club.id,
@@ -200,6 +203,7 @@ export async function saveClubActivity(_prev: ActionResult, formData: FormData):
 
   const id = field(formData, "id");
   if (id) {
+    // eslint-disable-next-line no-restricted-syntax -- a club activity has no team of its own
     const existing = await prisma.match.findFirst({
       where: { id, clubId: club.id },
       select: { id: true, startsAt: true, cancelledAt: true, teams: { select: { teamId: true } } },
@@ -209,7 +213,9 @@ export async function saveClubActivity(_prev: ActionResult, formData: FormData):
     const added = teamIds.filter((t) => !before.includes(t));
     await unshareActivity(existing.id, before.filter((t) => !teamIds.includes(t)));
     await prisma.$transaction([
+      // eslint-disable-next-line no-restricted-syntax -- a club activity has no team of its own
       prisma.match.updateMany({ where: { id: existing.id, clubId: club.id }, data }),
+      // eslint-disable-next-line no-restricted-syntax -- which teams a club activity is shared with
       prisma.matchTeam.createMany({ data: added.map((teamId) => ({ matchId: existing.id, teamId })), skipDuplicates: true }),
     ]);
     if (existing.startsAt.getTime() !== startsAt.getTime()) {
@@ -236,6 +242,7 @@ export async function saveClubActivity(_prev: ActionResult, formData: FormData):
     return ok();
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- a club activity has no team of its own
   const activity = await prisma.match.create({
     data: { ...data, clubId: club.id, kind: "OTHER", source: "MANUAL", teams: { create: teamIds.map((teamId) => ({ teamId })) } },
     select: { id: true },
@@ -260,6 +267,7 @@ async function tellOfActivity(teamIds: string[], actorId: string, clubName: stri
 /** Deletes a club activity from every team, with its sign-ups, comments and the teams' jobs on it. */
 export async function deleteClubActivity(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const { club } = await clubInCharge();
+  // eslint-disable-next-line no-restricted-syntax -- a club activity has no team of its own
   const deleted = await prisma.match.deleteMany({ where: { id: field(formData, "id"), clubId: club.id } });
   if (deleted.count === 0) return ok();
   revalidatePath("/aktiviteter", "layout");

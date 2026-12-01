@@ -14,7 +14,7 @@ export type ClubTeam = { id: string; name: string };
  * Which of the club's teams something goes out to: a box per team, all ticked to begin
  * with (or those it is already shared with), posted as one `teamId` field per team.
  */
-export function ClubTeamsField({ teams, chosen }: { teams: ClubTeam[]; chosen?: string[] }) {
+function ClubTeamsField({ teams, chosen }: { teams: ClubTeam[]; chosen?: string[] }) {
   const [picked, setPicked] = useState(() => new Set(chosen ?? teams.map((t) => t.id)));
   const all = picked.size === teams.length;
   return (

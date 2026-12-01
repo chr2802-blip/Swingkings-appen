@@ -120,7 +120,8 @@ export function SwipePages({
       stayOnPage(pages[index].href);
       window.history.replaceState(null, "", pages[index].href);
     }
-  }, [pages]);
+    // `underline` never changes (its own dependencies are none), so naming it re-makes nothing.
+  }, [pages, underline]);
 
   /** Shows the neighbours, ready to be swiped to. */
   const open = useCallback(() => {

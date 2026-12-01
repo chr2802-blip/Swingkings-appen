@@ -27,7 +27,8 @@ export async function storePhoto(teamId: string, full: Uint8Array, thumb: Uint8A
   const checkedThumb = checkPhotoBytes(thumb, MAX_THUMB_BYTES);
   if (!checkedThumb.ok) return checkedThumb;
 
-  if ((await prisma.photo.count({ where: { teamId } })) >= MAX_TEAM_PHOTOS) {
+  const db = teamDb(teamId);
+  if ((await db.photo.count()) >= MAX_TEAM_PHOTOS) {
     return { ok: false, error: "Holdet har nået grænsen for billeder. Slet gamle opslag eller beskeder med billeder." };
   }
 
@@ -42,7 +43,7 @@ export async function storePhoto(teamId: string, full: Uint8Array, thumb: Uint8A
 
   const storage = storageConfig();
   if (!storage) {
-    const photo = await prisma.photo.create({
+    const photo = await db.photo.create({
       data: { ...meta, bytes: Buffer.from(full), thumbBytes: Buffer.from(thumb) },
       select: { id: true },
     });
@@ -62,7 +63,7 @@ export async function storePhoto(teamId: string, full: Uint8Array, thumb: Uint8A
   }
   let photo;
   try {
-    photo = await prisma.photo.create({ data: { ...meta, storageKey: key }, select: { id: true } });
+    photo = await db.photo.create({ data: { ...meta, storageKey: key }, select: { id: true } });
   } catch (error) {
     await removeObjects(storage, [fullKey(key), thumbKey(key)]);
     throw error;
@@ -151,6 +152,8 @@ export async function discardPhotos(teamId: string, photoIds: (string | null | u
 export async function discardPhotosWhereFiled(photoIds: (string | null | undefined)[]) {
   const ids = photoIds.filter((id): id is string => Boolean(id));
   if (ids.length === 0) return;
+  // Across teams on purpose: only to learn which team each is filed under, and each team's
+  // are then discarded through `deleteUnclaimed`, which goes through `teamDb`.
   const rows = await prisma.photo.findMany({ where: { id: { in: ids } }, select: { id: true, teamId: true } });
   const byTeam = new Map<string, string[]>();
   for (const row of rows) byTeam.set(row.teamId, [...(byTeam.get(row.teamId) ?? []), row.id]);

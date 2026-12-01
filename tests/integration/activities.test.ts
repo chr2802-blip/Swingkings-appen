@@ -230,7 +230,7 @@ describe("the sync on opening the activities", () => {
     expect(feed.urls).toHaveLength(1);
 
     const later = new Date(Date.now() + AUTO_SYNC_AFTER_MS + 1000);
-    expect(await syncIfStale(team.id, later)).toMatchObject({ ok: true, updated: 1 });
+    expect(await syncIfStale(team.id, later)).toMatchObject({ ok: true, updated: 0 });
     expect(feed.urls).toHaveLength(2);
   });
 
@@ -287,7 +287,10 @@ describe("the KampKlar sync", () => {
 
     expect(await syncCalendar()).toEqual({ ok: true, note: "Hentet fra KampKlar: 2 nye." });
     expect(feed.urls).toEqual(["https://kampklar.dk/feed.ics"]);
-    expect(await syncCalendar()).toEqual({ ok: true, note: "Hentet fra KampKlar: 2 opdateret." });
+    // The same feed again: nothing to write.
+    expect(await syncCalendar()).toEqual({ ok: true, note: "Alt er allerede opdateret." });
+    feed.respond = () => new Response(ics(vevent("a", "Swingkings - B.93", "20300601T130000Z"), vevent("b", "Træning", "20300602T170000Z")));
+    expect(await syncCalendar()).toEqual({ ok: true, note: "Hentet fra KampKlar: 1 opdateret." });
     expect((await prisma.team.findUniqueOrThrow({ where: { id: team.id } })).calendarSyncedAt).not.toBeNull();
   });
 

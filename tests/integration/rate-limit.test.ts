@@ -8,6 +8,27 @@ describe("rate limits", () => {
     expect([attemptsAllowed("login"), attemptsAllowed("join"), attemptsAllowed("photo"), attemptsAllowed("chat")]).toEqual([8, 8, 60, 120]);
     expect([attemptsAllowed("signup"), attemptsAllowed("join-link")]).toEqual([15, 30]);
     expect([attemptWindowMs("login"), attemptWindowMs("signup"), attemptWindowMs("join-link")]).toEqual([15 * 60_000, 3_600_000, 3_600_000]);
+    // An account's wrong passwords from anywhere, a signed-in person's password asked again,
+    // an admin's resets and one's test notifications.
+    expect([attemptsAllowed("account"), attemptsAllowed("password"), attemptsAllowed("reset"), attemptsAllowed("push-test")]).toEqual([30, 8, 10, 5]);
+    expect([attemptWindowMs("account"), attemptWindowMs("password"), attemptWindowMs("reset"), attemptWindowMs("push-test")]).toEqual([
+      3_600_000,
+      15 * 60_000,
+      3_600_000,
+      15 * 60_000,
+    ]);
+  });
+
+  it("count an account's attempts from any address together, and a login's per address", async () => {
+    for (let i = 0; i < 30; i++) {
+      headerStore.set("x-vercel-forwarded-for", `198.51.100.${i}`);
+      await recordAttempt("account", "Anna@test.dk");
+      await recordAttempt("login", "anna@test.dk");
+    }
+    headerStore.set("x-vercel-forwarded-for", "203.0.113.99");
+    expect((await checkRateLimit("account", "anna@test.dk")).allowed).toBe(false);
+    expect((await checkRateLimit("login", "anna@test.dk")).allowed).toBe(true);
+    expect((await checkRateLimit("account", "bo@test.dk")).allowed).toBe(true);
   });
 
   it("count before they answer when limiting how much is made, so a burst cannot slip under", async () => {

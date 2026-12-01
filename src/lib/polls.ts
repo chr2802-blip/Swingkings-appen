@@ -49,11 +49,12 @@ export type Tally = { optionId: string; votes: number; share: number; leading: b
 
 /**
  * Votes per option, each as a share of the ballots cast (so multiple-choice shares can
- * add up past 100 %), and which options lead. Nobody leads a poll with no votes.
+ * add up past 100 %), and which options lead. Nobody leads a poll with no votes. A vote is
+ * one row of a poll with names on, or an anonymous poll's count for an answer (`count`).
  */
-export function tally(optionIds: string[], votes: { optionId: string }[], ballots: number): Tally[] {
+export function tally(optionIds: string[], votes: { optionId: string; count?: number }[], ballots: number): Tally[] {
   const counts = new Map(optionIds.map((id) => [id, 0]));
-  for (const vote of votes) counts.set(vote.optionId, (counts.get(vote.optionId) ?? 0) + 1);
+  for (const vote of votes) counts.set(vote.optionId, (counts.get(vote.optionId) ?? 0) + (vote.count ?? 1));
   const top = Math.max(0, ...counts.values());
   return optionIds.map((optionId) => {
     const n = counts.get(optionId) ?? 0;

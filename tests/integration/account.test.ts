@@ -6,7 +6,7 @@ import { resetMemberPassword } from "@/app/actions/teams";
 import { deleteMyAccount, setNewPassword, changePassword } from "@/app/actions/profile";
 import { login } from "@/app/actions/auth";
 import { TEST_PASSWORD, formData, joinTeam, makeMember, makePhoto, makeSquad, makeTeam, makeUser, signIn } from "../helpers/factories";
-import { cookieStore, SESSION_COOKIE_NAME } from "../helpers/next-mocks";
+import { cookieStore, SESSION_COOKIE_NAME, setClientIp } from "../helpers/next-mocks";
 import { expectDenied, expectRedirect, expectRedirectToLogin } from "../helpers/expect";
 
 const fine = (teamId: string, playerId: string, issuedById: string, units = 2) =>
@@ -98,6 +98,31 @@ describe("resetMemberPassword", () => {
     await signIn(boss);
     expect((await resetMemberPassword(undefined, formData({ userId: anna.id })))?.ok).toBe(true);
   });
+
+  it("gives ten temporary passwords an hour per admin, and no more", async () => {
+    const { team, admin, anna } = await makeSquad();
+    const second = await makeMember(team.id, "Andenadmin", "ADMIN");
+    await signIn(admin);
+    for (let i = 0; i < 10; i++) expect((await resetMemberPassword(undefined, formData({ userId: anna.id })))?.ok).toBe(true);
+    const before = (await prisma.user.findUniqueOrThrow({ where: { id: anna.id } })).passwordHash;
+    expect(await resetMemberPassword(undefined, formData({ userId: anna.id }))).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^Du har nulstillet mange adgangskoder på kort tid\. Prøv igen om \d+ min\.$/),
+    });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: anna.id } })).passwordHash).toBe(before);
+
+    // Counted per admin: the other admin may still.
+    await signIn(second);
+    expect((await resetMemberPassword(undefined, formData({ userId: anna.id })))?.ok).toBe(true);
+  });
+
+  it("counts nothing for a reset that is refused", async () => {
+    const { admin } = await makeSquad();
+    const other = await makeSquad("Andre");
+    await signIn(admin);
+    for (let i = 0; i < 12; i++) await resetMemberPassword(undefined, formData({ userId: other.anna.id }));
+    expect(await prisma.loginAttempt.count()).toBe(0);
+  });
 });
 
 describe("setNewPassword", () => {
@@ -171,6 +196,25 @@ describe("deleteMyAccount", () => {
     expect(await deleteMyAccount(undefined, formData({}))).toEqual({ ok: false, error: "Skriv din adgangskode." });
     expect(await deleteMyAccount(undefined, formData({ password: "forkert" }))).toEqual({ ok: false, error: "Adgangskoden er forkert." });
     expect(await prisma.user.findUnique({ where: { id: anna.id } })).not.toBeNull();
+  });
+
+  it("stops guessing the password after eight wrong ones, even the right one, for that person only", async () => {
+    const { anna, bo } = await makeSquad();
+    await signIn(anna);
+    for (let i = 0; i < 8; i++) {
+      expect(await deleteMyAccount(undefined, formData({ password: `forkert-${i}` }))).toEqual({ ok: false, error: "Adgangskoden er forkert." });
+    }
+    // Counted per person, from any address.
+    setClientIp("198.51.100.9");
+    expect(await deleteMyAccount(undefined, formData({ password: TEST_PASSWORD }))).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^For mange forkerte forsøg\. Prøv igen om \d+ min\.$/),
+    });
+    expect(await prisma.user.findUnique({ where: { id: anna.id } })).not.toBeNull();
+
+    // Somebody else is not held up.
+    await signIn(bo);
+    await expectRedirect(() => deleteMyAccount(undefined, formData({ password: TEST_PASSWORD })), "/login?slettet=1");
   });
 
   it("is refused while fines are owed, also on a team they have left, until they are marked paid", async () => {

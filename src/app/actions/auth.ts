@@ -34,14 +34,19 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const email = parsed.data.email.toLowerCase();
 
   // Counted first and cleared on success: a burst of guesses at once each sees the others.
+  // Per address and email, and per email alone (`account`), so guesses spread over many
+  // addresses still stop.
   const limit = await takeAttempt("login", email);
   if (!limit.allowed) return { error: `For mange forsøg. Prøv igen om ${limit.retryAfterMinutes} min.` };
+  const forAccount = await takeAttempt("account", email);
+  if (!forAccount.allowed) return { error: `For mange forsøg. Prøv igen om ${forAccount.retryAfterMinutes} min.` };
 
   const user = await prisma.user.findUnique({ where: { email } });
   const matches = await verifyPassword(parsed.data.password, user?.passwordHash ?? NO_ACCOUNT_HASH);
   if (!user || !matches) return { error: "Forkert e-mail eller adgangskode." };
 
   await clearAttempts("login", email);
+  await clearAttempts("account", email);
   await createSession(user.id, user.tokenVersion);
   // A temporary password from an admin is for choosing one's own, and nothing else.
   redirect(user.mustChangePassword ? "/ny-adgangskode" : landing(formData));
@@ -91,6 +96,9 @@ export async function joinWithLink(_prev: FormState, formData: FormData): Promis
   const existing = await prisma.user.findUnique({ where: { email } });
   let joiner: Joiner;
   if (existing) {
+    // An existing account's password is guessed here as at the login: counted per email too.
+    const forAccount = await takeAttempt("account", email);
+    if (!forAccount.allowed) return { error: `For mange forsøg. Prøv igen om ${forAccount.retryAfterMinutes} min.` };
     if (!(await verifyPassword(parsed.data.password, existing.passwordHash))) {
       return { error: "Der findes allerede en konto med den e-mail. Skriv din nuværende adgangskode." };
     }
@@ -117,6 +125,7 @@ export async function joinWithLink(_prev: FormState, formData: FormData): Promis
   if (!result.ok) return { error: LINK_PROBLEM_TEXT[result.problem] };
 
   await clearAttempts("join", email);
+  if (existing) await clearAttempts("account", email);
   await createSession(result.userId, existing?.tokenVersion ?? 0);
   redirect(landing(formData));
 }

@@ -44,7 +44,7 @@ const LATEST = 3;
 export const PLAYER_TABS = ["", "/boder", "/opgaver", "/profil"] as const;
 export type PlayerTab = (typeof PLAYER_TABS)[number];
 
-export function playerTabHref(userId: string, tab: PlayerTab = "") {
+function playerTabHref(userId: string, tab: PlayerTab = "") {
   return `${playerHref(userId)}${tab}`;
 }
 

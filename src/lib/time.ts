@@ -9,7 +9,7 @@ import { da } from "date-fns/locale";
  */
 export const TIME_ZONE = "Europe/Copenhagen";
 
-export function inZone(date: Date) {
+function inZone(date: Date) {
   return new TZDate(date, TIME_ZONE);
 }
 

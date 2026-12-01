@@ -245,7 +245,8 @@ test("an anonymous poll never names who voted", async ({ page, loginAs }) => {
     include: { poll: { include: { options: { orderBy: { position: "asc" } } } } },
   });
   const poll = post.poll!;
-  await db.pollVote.create({ data: { pollId: poll.id, optionId: poll.options[0]!.id } });
+  // An anonymous poll keeps a count per answer, never a vote row.
+  await db.pollOption.update({ where: { id: poll.options[0]!.id }, data: { anonymousVotes: 1 } });
   await db.pollBallot.create({ data: { pollId: poll.id, userId: admin.id } });
 
   await loginAs(bo);
@@ -254,6 +255,8 @@ test("an anonymous poll never names who voted", async ({ page, loginAs }) => {
   // The result is shown, but the count stays words: there is nobody to list.
   await expect(page.getByText("2 har stemt · du har stemt")).toBeVisible();
   await expect(page.getByRole("button", { name: /har stemt/ })).toHaveCount(0);
+  expect(await db.pollVote.count()).toBe(0);
+  expect((await db.pollOption.findMany({ orderBy: { position: "asc" } })).map((o) => o.anonymousVotes)).toEqual([1, 1]);
   await page.getByRole("button", { name: "Handlinger" }).click();
   await expect(page.getByRole("dialog").getByRole("list").getByRole("button")).toHaveText([/Fastgør øverst/]);
 });

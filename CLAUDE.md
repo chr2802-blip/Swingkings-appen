@@ -58,8 +58,10 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   and filters `teamId` on every model that has the column, and refuses models that read
   like a team's but carry no `teamId` (`TaskAssignee`, `PostLike`, `PostComment`, `User`).
   A new model must be classified there or `tests/unit/team-scoping.test.ts` fails. Lint
-  rejects `prisma.<teamModel>` in pages and components. Use `prisma` directly only where
-  crossing teams is the point (cron, admin) — say so in a comment. Creates still pass
+  rejects `prisma.<teamModel>` in pages, components and actions (`tests/unit/lint-rules.test.ts`).
+  Use `prisma` directly only where crossing teams is the point (cron, admin, a club's rows
+  reached through `club-reach.ts`) — say so in a comment; in an action that is
+  `// eslint-disable-next-line no-restricted-syntax -- <why>`. Creates still pass
   `teamId: user.teamId` explicitly so the types are satisfied.
 - **Permissions are per team** (`src/lib/access.ts`). Roles: PLAYER (everything day to
   day: activities, tasks, giving fines, challenges, posts, polls), TREASURER =
@@ -194,9 +196,13 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
 - **Polls** live on a feed post, and what is voted on is written in the post's own words
   (`readPollForm` refuses a poll with none); `Poll.question` is only kept on older polls. Rules are `src/lib/polls.ts`; writing a vote is `castVote`
   (`src/lib/voting.ts`); what reaches the browser is built by `pollView` (`src/lib/feed.ts`).
-  An anonymous poll's `PollVote` rows have `voterId` null and no timestamp, and who has voted
-  is only in `PollBallot` — never add a column, log line or query that links the two, and
-  never send results to somebody who has not voted while the poll is open.
+  An anonymous poll has no `PollVote` rows at all (`voterId` is required): who has voted is
+  in `PollBallot`, and what was chosen only as a count per answer
+  (`PollOption.anonymousVotes`). `castVote` writes the ballot and, in the same transaction
+  and one statement, rewrites *every* answer of the poll (+1 chosen, +0 the rest), so no row
+  written beside the ballot — its xmin, its place on disk — points at the choice. So an
+  anonymous vote cannot be changed. Never add a column, log line or query that links the
+  two, and never send results to somebody who has not voted while the poll is open.
   A poll made with `hideResults` sends its result to nobody — maker and admins included,
   open or closed — until the maker or an admin shows it (`showPollResults` →
   `resultsShownAt`, "Offentliggør resultat" in the ⋯ menu, which tells the team).

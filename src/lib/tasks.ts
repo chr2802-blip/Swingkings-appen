@@ -1,5 +1,6 @@
 import type { ActivityKind, Prisma, Venue } from "@prisma/client";
 import { prisma } from "./prisma";
+import { teamDb } from "./team-db";
 import { distribute, type Candidate } from "./distribution";
 import { notify as notifyTeam } from "./notifications";
 import { kickoffLabel, startOfDayInZone } from "./time";
@@ -48,8 +49,8 @@ const LOAD_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
  * assignees carry no `teamId` of their own, so `teamDb` refuses them.
  */
 export async function taskCandidates(teamId: string, now: Date = new Date()): Promise<Candidate[]> {
-  const members = await prisma.teamMember.findMany({
-    where: { teamId, takesTasks: true },
+  const members = await teamDb(teamId).teamMember.findMany({
+    where: { takesTasks: true },
     select: { userId: true },
   });
   const since = new Date(now.getTime() - LOAD_WINDOW_MS);
@@ -89,9 +90,10 @@ export async function createDistributedTasks(
 ) {
   if (jobs.length === 0) return [];
   const picks = distribute(await taskCandidates(teamId), jobs);
-  const tasks = await prisma.$transaction(
+  const db = teamDb(teamId);
+  const tasks = await db.$transaction(
     jobs.map((job, index) =>
-      prisma.task.create({
+      db.task.create({
         data: {
           teamId,
           title: job.title,
@@ -132,7 +134,7 @@ export type ActivityRef = { id: string; startsAt: Date; isHome?: boolean | null 
  * is, every automatic job goes on — one too many is deleted, one missing is found on
  * match day.
  */
-export function venuesFor(isHome: boolean | null | undefined): Venue[] {
+function venuesFor(isHome: boolean | null | undefined): Venue[] {
   if (isHome === true) return ["ALL", "HOME"];
   if (isHome === false) return ["ALL", "AWAY"];
   return ["ALL", "HOME", "AWAY"];
@@ -163,8 +165,8 @@ export async function addTemplatesToActivity(
   options: { notify?: boolean } = {},
 ) {
   if (Array.isArray(which) && which.length === 0) return [];
-  const templates = await prisma.taskTemplate.findMany({
-    where: { teamId, ...(which === "auto" ? { autoAdd: true, autoVenue: { in: venuesFor(activity.isHome) } } : { id: { in: which } }) },
+  const templates = await teamDb(teamId).taskTemplate.findMany({
+    where: { ...(which === "auto" ? { autoAdd: true, autoVenue: { in: venuesFor(activity.isHome) } } : { id: { in: which } }) },
     orderBy: { createdAt: "asc" },
   });
   return createDistributedTasks(
@@ -196,8 +198,8 @@ export async function copyTasksFromActivity(
   createdById: string | null,
 ) {
   if (fromId === to.id) return [];
-  const source = await prisma.match.findFirst({
-    where: { id: fromId, teamId },
+  const source = await teamDb(teamId).match.findFirst({
+    where: { id: fromId },
     select: {
       startsAt: true,
       tasks: {
@@ -226,21 +228,29 @@ export async function copyTasksFromActivity(
  * deadline is new. Done jobs and jobs with no deadline are left as they were.
  */
 export async function moveTaskDeadlines(teamId: string, matchId: string, from: Date, to: Date) {
+  const moves = await taskDeadlineMoves(teamId, matchId, from, to);
+  if (moves.length > 0) await teamDb(teamId).$transaction(moves);
+  return moves.length;
+}
+
+/**
+ * The writes that move an activity's open jobs along with it, unsent, for a transaction of
+ * the caller's (`moveTaskDeadlines`, the KampKlar sync).
+ */
+export async function taskDeadlineMoves(teamId: string, matchId: string, from: Date, to: Date) {
   const shift = to.getTime() - from.getTime();
-  if (shift === 0) return 0;
-  const tasks = await prisma.task.findMany({
-    where: { teamId, matchId, doneAt: null, dueAt: { not: null } },
+  if (shift === 0) return [];
+  const db = teamDb(teamId);
+  const tasks = await db.task.findMany({
+    where: { matchId, doneAt: null, dueAt: { not: null } },
     select: { id: true, dueAt: true },
   });
-  await prisma.$transaction(
-    tasks.map((task) =>
-      prisma.task.update({
-        where: { id: task.id },
-        data: { dueAt: new Date(task.dueAt!.getTime() + shift), lastNotifiedAt: null },
-      }),
-    ),
+  return tasks.map((task) =>
+    db.task.update({
+      where: { id: task.id },
+      data: { dueAt: new Date(task.dueAt!.getTime() + shift), lastNotifiedAt: null },
+    }),
   );
-  return tasks.length;
 }
 
 export type ActivityMove = {
@@ -267,7 +277,7 @@ export const MAX_SEPARATE_MOVE_PUSHES = 3;
  */
 export async function announceActivityMoves(teamId: string, moves: ActivityMove[], actorId: string | null) {
   if (moves.length === 0) return;
-  const members = await prisma.teamMember.findMany({ where: { teamId }, select: { userId: true } });
+  const members = await teamDb(teamId).teamMember.findMany({ select: { userId: true } });
   const to = members.map((m) => m.userId);
   if (moves.length > MAX_SEPARATE_MOVE_PUSHES) {
     await notifyTeam(teamId, to, actorId, {

@@ -1,6 +1,5 @@
 import type { TeamUser } from "@/lib/auth";
 import { canAdministerClub, canAdministerTeam } from "@/lib/access";
-import { prisma } from "@/lib/prisma";
 import { reachDb, teamsOf } from "@/lib/club-reach";
 import { clubTeams, rosterAcross } from "@/lib/clubs";
 import { foundOr404 } from "@/lib/scoped";
@@ -45,7 +44,7 @@ import {
 export const ACTIVITY_TABS = ["", "/opgaver", "/boder"] as const;
 export type ActivityTab = (typeof ACTIVITY_TABS)[number];
 
-export function activityHref(id: string, tab: ActivityTab = "") {
+function activityHref(id: string, tab: ActivityTab = "") {
   return `/aktiviteter/${id}${tab}`;
 }
 

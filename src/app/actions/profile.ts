@@ -11,6 +11,9 @@ import { readForm, requiredText, shirtNumber } from "@/lib/form";
 import { teamDb } from "@/lib/team-db";
 import { readPhotoChoice } from "@/lib/photos";
 import { PHOTO_FIELD } from "@/lib/photo-file";
+import { clearAttempts, takeAttempt } from "@/lib/rate-limit";
+
+const tooManyGuesses = (minutes: number) => `For mange forkerte forsøg. Prøv igen om ${minutes} min.`;
 
 export async function updateProfile(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -49,8 +52,13 @@ export async function changePassword(_prev: ActionResult, formData: FormData): P
   const user = await requireUser();
   const form = readForm(passwordSchema, formData);
   if (!form.ok) return fail(form.error);
+  // A session in the wrong hands must not become a way to guess the password behind it:
+  // counted first, per person, and cleared once it is right.
+  const limit = await takeAttempt("password", user.id);
+  if (!limit.allowed) return fail(tooManyGuesses(limit.retryAfterMinutes));
   const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
   if (!(await verifyPassword(form.fields.current, row.passwordHash))) return fail("Den nuværende adgangskode er forkert.");
+  await clearAttempts("password", user.id);
   const updated = await prisma.user.update({
     where: { id: user.id },
     data: { passwordHash: await hashPassword(form.fields.next), tokenVersion: { increment: 1 }, mustChangePassword: false },
@@ -89,8 +97,11 @@ export async function deleteMyAccount(_prev: ActionResult, formData: FormData): 
   const user = await requireUser();
   const password = formData.get("password");
   if (typeof password !== "string" || password === "") return fail("Skriv din adgangskode.");
+  const limit = await takeAttempt("password", user.id);
+  if (!limit.allowed) return fail(tooManyGuesses(limit.retryAfterMinutes));
   const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
   if (!(await verifyPassword(password, row.passwordHash))) return fail("Adgangskoden er forkert.");
+  await clearAttempts("password", user.id);
   const blocker = await deletionBlocker(user.id);
   if (blocker) return fail(blocker);
   await deleteAccount(user.id);

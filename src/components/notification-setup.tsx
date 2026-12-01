@@ -50,7 +50,7 @@ export function NotificationSetup({ compact = false }: { compact?: boolean }) {
           variant="secondary"
           onClick={async () => {
             const delivered = await sendTestPush();
-            setNote(delivered ? null : "Testen kom ikke frem.");
+            setNote(delivered === null ? "Du har sendt mange tests lige nu. Prøv igen om lidt." : delivered ? null : "Testen kom ikke frem.");
           }}
         >
           Send test

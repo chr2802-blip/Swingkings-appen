@@ -478,7 +478,9 @@ describe("polls", () => {
     const [post] = await feedPosts(team.id, { id: anna.id, canAdminister: false });
     expect(post!.poll).toMatchObject({ open: false, myChoices: [] });
     expect(post!.poll!.options[0]).toMatchObject({ votes: 1, voters: [] });
-    expect(await prisma.pollVote.findFirstOrThrow()).toMatchObject({ voterId: null });
+    // No vote row at all: a count on the answer.
+    expect(await prisma.pollVote.count()).toBe(0);
+    expect((await prisma.pollOption.findMany({ orderBy: { position: "asc" } })).map((o) => o.anonymousVotes)).toEqual([1, 0]);
   });
 
   it("lets only the maker or an admin close a poll", async () => {

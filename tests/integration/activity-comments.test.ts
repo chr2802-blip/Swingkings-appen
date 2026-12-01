@@ -7,6 +7,10 @@ vi.mock("@/lib/push", () => ({
     pushed.push({ to, payload });
     return to.length;
   },
+  sendPushes: async (messages: { userId: string; payload: (typeof pushed)[number]["payload"] }[]) => {
+    for (const { userId, payload } of messages) pushed.push({ to: [userId], payload });
+    return messages.length;
+  },
 }));
 
 import { prisma } from "@/lib/prisma";
