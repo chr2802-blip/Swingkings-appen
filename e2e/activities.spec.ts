@@ -245,7 +245,7 @@ test("an admin links a member to their name in KampKlar, and their sign-up follo
   await loginAs(admin);
   await page.goto(`/aktiviteter/${match.id}`);
   await expect(page.getByRole("link", { name: "Træner Tom" })).toHaveCount(0);
-  await page.goto("/hold/rettigheder");
+  await page.goto("/hold/spillere");
 
   await page.getByRole("button", { name: "Handlinger for Træner Tom" }).click();
   await page.getByRole("dialog", { name: "Træner Tom" }).getByRole("button", { name: "Ret" }).click();

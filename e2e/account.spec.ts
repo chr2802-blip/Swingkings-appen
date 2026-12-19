@@ -4,7 +4,7 @@ import { PASSWORD, db, squad } from "./helpers/database";
 test("an admin gives a forgotten password a temporary one, and the member chooses their own at login", async ({ page, loginAs, browser }) => {
   const { admin, anna } = await squad();
   await loginAs(admin);
-  await page.goto("/hold/rettigheder");
+  await page.goto("/hold/spillere");
   await page.getByRole("button", { name: "Handlinger for Anna" }).click();
   await page.getByRole("button", { name: "Nulstil adgangskode" }).click();
   const drawer = page.getByRole("dialog", { name: "Ny adgangskode til Anna" });

@@ -35,16 +35,16 @@ test("a coach renames the team, then changes the price of a fine on its own tab"
 test("each tab of the team settings has its own address, and no other does", async ({ page, loginAs }) => {
   const { admin } = await squad();
   await loginAs(admin);
-  for (const [fane, name] of [["betaling", "Betaling"], ["opgaver", "Opgaver"], ["rettigheder", "Rettigheder"], ["inviter", "Inviter"]]) {
+  for (const [fane, name] of [["betaling", "Betaling"], ["opgaver", "Opgaver"], ["spillere", "Spillere"], ["inviter", "Inviter"]]) {
     await page.goto(`/hold/${fane}`);
     await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toHaveAccessibleName(name);
   }
   expect((await page.goto("/hold/noget-andet"))?.status()).toBe(404);
-  // The old roster address leads to the rights tab.
-  await page.goto("/hold/spillere");
-  await expect(page).toHaveURL(/\/hold\/rettigheder$/);
-  await expect(page.getByRole("tabpanel", { name: "Rettigheder" }).getByRole("checkbox", { name: "Admin for Anna" })).toBeVisible();
+  // The old address of the tab, Rettigheder, leads to it.
+  await page.goto("/hold/rettigheder");
+  await expect(page).toHaveURL(/\/hold\/spillere$/);
+  await expect(page.getByRole("tabpanel", { name: "Spillere" }).getByRole("checkbox", { name: "Admin for Anna" })).toBeVisible();
 });
 
 test("the KampKlar link and the standard jobs share the Opgaver tab", async ({ page, loginAs }) => {
@@ -94,10 +94,30 @@ test("a player is kept out of the team settings", async ({ page, loginAs }) => {
   await expect(page.getByLabel("Holdets navn")).toHaveCount(0);
 });
 
+test("a coach deletes a player, whose fines stand on as \"Slettet spiller 1\"", async ({ page, loginAs }) => {
+  const { team, admin, bo } = await squad();
+  await db.fine.create({ data: { teamId: team.id, playerId: bo.id, reason: "Selvmål", units: 5, unitPriceKr: 10 } });
+  await loginAs(admin);
+  await page.goto("/hold/spillere");
+  const row = page.getByRole("listitem").filter({ has: page.getByText("Bo", { exact: true }) });
+  await row.getByRole("button", { name: "Handlinger for Bo" }).click();
+  await page.getByRole("dialog", { name: "Bo" }).getByRole("button", { name: "Slet spiller" }).click();
+  const asking = page.getByRole("dialog", { name: "Slet Bo?" });
+  await expect(asking).toContainText("kan ikke logge ind igen");
+  await asking.getByRole("button", { name: "Slet spiller" }).click();
+  await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { id: bo.id } })).name).toBe("Slettet spiller 1");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(row).toHaveCount(0);
+
+  // The fine stands in the box, under the new name.
+  await page.goto("/boder");
+  await expect(page.getByText("Slettet spiller 1").first()).toBeVisible();
+});
+
 test("a coach removes a player, who no longer reaches the team", async ({ page, loginAs }) => {
   const { team, admin, bo } = await squad();
   await loginAs(admin);
-  await page.goto("/hold/rettigheder");
+  await page.goto("/hold/spillere");
   const row = page.getByRole("listitem").filter({ has: page.getByText("Bo", { exact: true }) });
   await row.getByRole("button", { name: "Handlinger for Bo" }).click();
   await page.getByRole("dialog", { name: "Bo" }).getByRole("button", { name: "Fjern fra holdet" }).click();
@@ -146,8 +166,8 @@ test("somebody on two teams switches between them", async ({ page, loginAs }) =>
 test("the rights tab lists everybody on the team", async ({ page, loginAs }) => {
   const { admin } = await squad();
   await loginAs(admin);
-  await page.goto("/hold/rettigheder");
-  const tab = page.getByRole("tabpanel", { name: "Rettigheder" });
+  await page.goto("/hold/spillere");
+  const tab = page.getByRole("tabpanel", { name: "Spillere" });
   for (const name of ["Anna", "Bo", "Kasserer Kim", "Træner Tom"]) await expect(tab.getByText(name, { exact: true })).toBeVisible();
   await expect(tab.getByRole("checkbox", { name: "Bøder for Kasserer Kim" })).toHaveAttribute("aria-checked", "true");
 });
