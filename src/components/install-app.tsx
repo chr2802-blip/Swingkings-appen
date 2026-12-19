@@ -13,7 +13,7 @@ import {
   isIosGuide,
   isPhone,
   mustMoveFrom,
-  openInHref,
+  openInChromeHref,
   rightBrowserFor,
   type Guide,
   type IosSafariLook,
@@ -116,7 +116,7 @@ type Step = { icon: React.ReactNode; title: React.ReactNode; hint?: React.ReactN
 const OPEN_FROM_HOME: Step = {
   icon: <AppTile className="h-7 w-7" />,
   title: "Åbn Swingkings fra hjemmeskærmen",
-  hint: "Log ind dér én gang, så er du klar. Appen husker dig.",
+  hint: "Log ind én gang til dér.",
 };
 
 const iosAdd: Step[] = [
@@ -129,7 +129,7 @@ const iosAdd: Step[] = [
     ),
     hint: (
       <>
-        Rul lidt ned i listen. Kan du ikke se den, så tryk på <Chip>Vis flere</Chip>
+        Rul ned, eller tryk på <Chip>Vis flere</Chip>
       </>
     ),
   },
@@ -140,7 +140,7 @@ const iosAdd: Step[] = [
         Tryk <Chip>Tilføj</Chip> øverst til højre
       </>
     ),
-    hint: "Lad “Åbn som webapp” være slået til, hvis du bliver spurgt.",
+    hint: "Lad “Åbn som webapp” være slået til.",
   },
   OPEN_FROM_HOME,
 ];
@@ -151,7 +151,7 @@ type GuideText = { title: string; intro?: string; steps: Step[] };
 const IOS_SAFARI: Record<IosSafariLook, GuideText> = {
   "ios-26": {
     title: "Hent appen på din iPhone",
-    intro: "Det tager under et minut. Følg trinene her i Safari:",
+    intro: "Følg trinene her i Safari:",
     steps: [
       {
         icon: <DotsIcon />,
@@ -160,7 +160,7 @@ const IOS_SAFARI: Record<IosSafariLook, GuideText> = {
             Tryk på <Chip icon={<DotsIcon className="h-4 w-4" />}>Mere</Chip> ved adressefeltet
           </>
         ),
-        hint: "De tre prikker nederst til højre. Har du adressefeltet øverst, sidder de dér.",
+        hint: "De tre prikker ved adressefeltet.",
       },
       {
         icon: <ShareIcon />,
@@ -179,7 +179,7 @@ const IOS_SAFARI: Record<IosSafariLook, GuideText> = {
         ),
         hint: (
           <>
-            Kan du ikke se den, så tryk på <Chip>Vis flere</Chip> og find den dér.
+            Ellers under <Chip>Vis flere</Chip>
           </>
         ),
       },
@@ -196,7 +196,7 @@ const IOS_SAFARI: Record<IosSafariLook, GuideText> = {
   },
   "ios-18": {
     title: "Hent appen på din iPhone",
-    intro: "Det tager under et minut. Følg de fire trin her i Safari:",
+    intro: "Følg trinene her i Safari:",
     steps: [
       {
         icon: <ShareIcon />,
@@ -205,7 +205,7 @@ const IOS_SAFARI: Record<IosSafariLook, GuideText> = {
             Tryk på <Chip icon={<ShareIcon className="h-4 w-4" />}>Del</Chip> i bjælken nederst
           </>
         ),
-        hint: "Ser du ikke bjælken, så rul lidt op på siden. Har du adressefeltet øverst, sidder Del ved siden af det.",
+        hint: "Ser du ikke bjælken, så rul lidt op.",
       },
       {
         icon: <AddSquareIcon />,
@@ -214,7 +214,7 @@ const IOS_SAFARI: Record<IosSafariLook, GuideText> = {
             Vælg <Chip icon={<AddSquareIcon className="h-4 w-4" />}>Føj til hjemmeskærm</Chip>
           </>
         ),
-        hint: "Rul lidt ned i listen, under de andre apps.",
+        hint: "Rul lidt ned i listen.",
       },
       {
         icon: <CheckIcon />,
@@ -239,7 +239,7 @@ const GUIDES: Record<Guide, GuideText> = {
   "ios-safari": IOS_SAFARI["ios-26"],
   "ios-chrome": {
     title: "Hent appen på din iPhone",
-    intro: "Det tager under et minut. Følg de fire trin her i Chrome:",
+    intro: "Følg trinene her i Chrome:",
     steps: [
       {
         icon: <ShareIcon />,
@@ -255,7 +255,7 @@ const GUIDES: Record<Guide, GuideText> = {
   },
   "ios-other": {
     title: "Hent appen på din iPhone",
-    intro: "Det går nemmest i Safari, men kan også lade sig gøre her:",
+    intro: "Nemmest i Safari, men det kan også gøres her:",
     steps: [
       {
         icon: <ShareIcon />,
@@ -264,14 +264,14 @@ const GUIDES: Record<Guide, GuideText> = {
             Find <Chip icon={<ShareIcon className="h-4 w-4" />}>Del</Chip> i browserens menu
           </>
         ),
-        hint: "Ofte bag de tre prikker eller streger i et af hjørnerne.",
+        hint: "Ofte bag de tre prikker i et hjørne.",
       },
       ...iosAdd,
     ],
   },
   "in-app": {
     title: "Åbn siden i din browser",
-    intro: "Du er inde i en anden app (fx Facebook eller Instagram), og herfra kan Swingkings ikke lægges på hjemmeskærmen.",
+    intro: "Appen kan ikke hentes inde i en anden app.",
     steps: [
       {
         icon: <DotsIcon />,
@@ -280,7 +280,7 @@ const GUIDES: Record<Guide, GuideText> = {
             Tryk på <Chip icon={<DotsIcon className="h-4 w-4" />}>…</Chip> i et af hjørnerne
           </>
         ),
-        hint: "Eller kopiér linket nedenfor og sæt det ind i Safari eller Chrome.",
+        hint: "Eller kopiér linket nedenfor ind i Safari eller Chrome.",
       },
       {
         icon: <ShareIcon />,
@@ -289,7 +289,7 @@ const GUIDES: Record<Guide, GuideText> = {
             Vælg <Chip>Åbn i browser</Chip>
           </>
         ),
-        hint: "Den kan også hedde “Åbn i Safari” eller “Åbn i Chrome”.",
+        hint: "Eller “Åbn i Safari” / “Åbn i Chrome”.",
       },
       {
         icon: <DownloadIcon />,
@@ -621,25 +621,6 @@ function InstallButton({
   );
 }
 
-function Benefit({ children }: { children: React.ReactNode }) {
-  return (
-    <li className="flex items-start gap-2.5 text-sm text-slate-700">
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-        <CheckIcon className="h-3 w-3" />
-      </span>
-      {children}
-    </li>
-  );
-}
-
-function Pitch() {
-  return (
-    <ul className="space-y-2.5">
-      <Benefit>Ligger på hjemmeskærmen og åbner som en rigtig app</Benefit>
-      <Benefit>Besked med det samme om bøder, opgaver og chat</Benefit>
-    </ul>
-  );
-}
 
 function Installed() {
   return (
@@ -727,15 +708,7 @@ export function InstallWelcome({ firstName, serverGuide }: { firstName: string; 
         ) : (
           <>
             <p className="mb-4 font-display text-xl leading-tight">Hent Swingkings på din telefon</p>
-            <Pitch />
-            <div className="mt-5">
-              <OpenOrInstall serverGuide={serverGuide} onInstalled={() => setDone(true)} />
-            </div>
-            {isIosGuide(install.guide) && (
-              <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                På iPhone skal du logge ind én gang til, når du åbner appen første gang.
-              </p>
-            )}
+            <OpenOrInstall serverGuide={serverGuide} onInstalled={() => setDone(true)} />
           </>
         )}
       </div>
@@ -821,15 +794,25 @@ function useRightBrowser() {
 }
 
 /**
- * "Åbn i Safari" / "Åbn i Chrome": a page of ours in the phone's own browser, with one
- * press. `path` is where to land there; by default the page we are on.
+ * The way over to the phone's own browser. On Android "Åbn i Chrome" does it with one press
+ * (`intent://`); `path` is where to land there, by default the page we are on. An iPhone has
+ * no such link that works from the other apps, so there it is the link to copy into Safari.
  */
 function OpenInRightBrowser({ browser, path, plain = false }: { browser: RightBrowser; path?: string; plain?: boolean }) {
   const [href, setHref] = useState<string | undefined>(undefined);
   useEffect(() => {
-    setHref(openInHref(new URL(path ?? window.location.href, window.location.href).href, browser));
+    if (browser === "chrome") setHref(openInChromeHref(new URL(path ?? window.location.href, window.location.href).href));
   }, [browser, path]);
   const name = BROWSER_NAME[browser];
+  if (browser === "safari") {
+    if (plain) return null;
+    return (
+      <div className="space-y-2">
+        <p className="text-center text-xs text-slate-500">Kopiér linket, og sæt det ind i Safari:</p>
+        <CopyLink page={!path} />
+      </div>
+    );
+  }
   const button = (
     <a href={href} className={buttonClass("primary", "w-full rounded-2xl py-3.5 text-base font-semibold shadow-md")}>
       Åbn i {name}
@@ -840,7 +823,7 @@ function OpenInRightBrowser({ browser, path, plain = false }: { browser: RightBr
     <div className="space-y-3">
       {button}
       <p className="text-center text-xs text-slate-500">
-        Swingkings hentes fra {name}. Sker der ikke noget, så kopiér linket og sæt det ind i {name}:
+        Sker der ikke noget? Kopiér linket, og sæt det ind i {name}:
       </p>
       <CopyLink page={!path} />
     </div>
@@ -852,7 +835,7 @@ function WrongBrowserNotice({ browser }: { browser: RightBrowser }) {
   return (
     <div role="note" className="animate-pop mb-4 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
       <p className="text-sm font-medium text-amber-900">
-        Du er ikke i {BROWSER_NAME[browser]}. Åbn siden dér, så du kan hente appen bagefter.
+        Åbn siden i {BROWSER_NAME[browser]} for at hente appen.
       </p>
       <OpenInRightBrowser browser={browser} />
     </div>
@@ -892,13 +875,14 @@ function ByHand({ number, children }: { number: number; children: React.ReactNod
 
 /**
  * In place of the login and invitation forms where Swingkings cannot be used (`mustMoveFrom`):
- * Messenger, Facebook, Instagram. The page tries once by itself to open in the
- * right browser, then waits for the press; the app's own menu and the link are the way
- * when neither works.
+ * Messenger, Facebook, Instagram. On Android the page tries once by itself to open in
+ * Chrome, then waits for the press; the app's own menu and the link are the way when
+ * neither works. On an iPhone nothing opens Safari from in there, so only the menu and the link.
  */
 function MoveFirst({ browser, app }: { browser: RightBrowser; app: string | null }) {
   const name = BROWSER_NAME[browser];
   useEffect(() => {
+    if (browser !== "chrome") return;
     // Once per page in this tab: if the phone sends them back here, the button is it.
     const key = `swingkings:moved:${window.location.pathname}`;
     try {
@@ -907,19 +891,17 @@ function MoveFirst({ browser, app }: { browser: RightBrowser; app: string | null
     } catch {
       return;
     }
-    window.location.href = openInHref(window.location.href, browser);
+    window.location.href = openInChromeHref(window.location.href);
   }, [browser]);
   return (
     <div role="region" aria-label={`Åbn i ${name}`} className="animate-pop space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="space-y-2">
         <p className="font-display text-xl leading-tight">Åbn siden i {name}</p>
-        <p className="text-sm text-slate-600">
-          Du er inde i {app ?? "en anden app"}, og herfra kan Swingkings ikke hentes. Det klares i {name}, så tryk her:
-        </p>
+        <p className="text-sm text-slate-600">Appen kan ikke hentes inde i {app ?? "en anden app"}.</p>
       </div>
       <OpenInRightBrowser browser={browser} plain />
-      <div className="space-y-3 border-t border-slate-100 pt-4">
-        <p className="text-sm font-semibold text-slate-900">Sker der ikke noget?</p>
+      <div className={browser === "chrome" ? "space-y-3 border-t border-slate-100 pt-4" : "space-y-3"}>
+        {browser === "chrome" && <p className="text-sm font-semibold text-slate-900">Sker der ikke noget?</p>}
         <ol className="space-y-2.5">
           <ByHand number={1}>
             Tryk på <Chip icon={<DotsIcon vertical={browser === "chrome"} className="h-4 w-4" />}>Menu</Chip>{" "}
@@ -1010,7 +992,6 @@ function OpenOrInstall({ serverGuide, onInstalled }: { serverGuide?: Guide; onIn
  * (`.app-gate`) and hides the app (`.app-shell`). No way past but logging out.
  */
 export function AppGate({ firstName, serverGuide }: { firstName: string; serverGuide: Guide }) {
-  const install = useInstall(serverGuide);
   const [done, setDone] = useState(false);
   return (
     <main className="app-gate mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-8">
@@ -1025,15 +1006,7 @@ export function AppGate({ firstName, serverGuide }: { firstName: string; serverG
         ) : (
           <>
             <p className="mb-4 font-display text-xl leading-tight">Hent Swingkings på din telefon</p>
-            <Pitch />
-            <div className="mt-5">
-              <OpenOrInstall serverGuide={serverGuide} onInstalled={() => setDone(true)} />
-            </div>
-            {!install.installed && isIosGuide(install.guide) && (
-              <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                På iPhone skal du logge ind én gang til, når du åbner appen første gang.
-              </p>
-            )}
+            <OpenOrInstall serverGuide={serverGuide} onInstalled={() => setDone(true)} />
           </>
         )}
       </div>

@@ -15,6 +15,8 @@ const MESSENGER_ANDROID =
   "Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.63 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/480.0.0.40.109;]";
 const SAMSUNG =
   "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36";
+const FIREFOX_IPHONE =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/140.0 Mobile/15E148 Safari/605.1.15";
 const COMPUTER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
 async function invitation() {
@@ -93,12 +95,12 @@ test.describe("in a phone's browser", () => {
     }
   });
 
-  test("the gate says only what matters: no app picture, no minute, no App Store, no home screen note", async ({ page, loginAs }) => {
+  test("the gate says only what matters: no list of benefits, no minute, no App Store, no home screen note", async ({ page, loginAs }) => {
     const { anna } = await squad();
     await loginAs(anna);
     await page.goto("/oversigt");
     await expect(page.getByText("Hent Swingkings på din telefon")).toBeVisible();
-    await expect(page.getByText("Ligger på hjemmeskærmen og åbner som en rigtig app")).toBeVisible();
+    await expect(page.getByText("Ligger på hjemmeskærmen og åbner som en rigtig app")).toHaveCount(0);
     await expect(page.getByText("Det tager under et minut")).toHaveCount(0);
     await expect(page.getByText(/App Store/)).toHaveCount(0);
     await expect(page.getByText(/Har du allerede appen/)).toHaveCount(0);
@@ -189,15 +191,15 @@ test.describe("in Chrome on an iPhone", () => {
 test.describe("in Messenger on an iPhone", () => {
   test.use({ installedApp: false, userAgent: MESSENGER_IPHONE });
 
-  test("an invitation link has no form, only the way to Safari", async ({ page }) => {
+  test("an invitation link has no form, only the way to Safari: the app's menu or the link", async ({ page }) => {
     const token = await invitation();
     await page.goto(`/join/${token}`);
     const move = page.getByRole("region", { name: "Åbn i Safari" });
-    await expect(move).toContainText("Du er inde i Messenger");
-    await expect(move.getByRole("link", { name: "Åbn i Safari" })).toHaveAttribute(
-      "href",
-      new RegExp(`^x-safari-http://[^/]+/join/${token}$`),
-    );
+    await expect(move).toContainText("Appen kan ikke hentes inde i Messenger");
+    await expect(move).toContainText("Åbn i ekstern browser");
+    // No button: nothing opens Safari from in there, so nothing pretends to.
+    await expect(page.getByRole("link", { name: "Åbn i Safari" })).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/join/${token}$`));
     // The link to copy by hand is the invitation itself, not the front page.
     await expect(move.getByRole("button", { name: "Kopiér link" })).toBeVisible();
     await expect(move.getByText(new RegExp(`/join/${token}$`))).toBeAttached();
@@ -205,12 +207,28 @@ test.describe("in Messenger on an iPhone", () => {
     await expect(page.getByRole("button", { name: /Opret/ })).toHaveCount(0);
   });
 
-  test("the gate cannot install from in here, so it only shows the way out", async ({ page, loginAs }) => {
+  test("the gate cannot install from in here, so it only shows the link to copy into Safari", async ({ page, loginAs }) => {
     const { anna } = await squad();
     await loginAs(anna);
     await page.goto("/oversigt");
-    await expect(page.getByRole("link", { name: "Åbn i Safari" })).toBeVisible();
+    await expect(page.getByText("Kopiér linket, og sæt det ind i Safari:")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Kopiér link" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Åbn i Safari" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Hent appen" })).toHaveCount(0);
+  });
+});
+
+test.describe("in Firefox on an iPhone", () => {
+  test.use({ installedApp: false, userAgent: FIREFOX_IPHONE });
+
+  test("the login page says to use Safari, with the link to copy and no button that cannot work", async ({ page }) => {
+    await page.goto("/login");
+    const note = page.getByRole("note");
+    await expect(note).toContainText("Åbn siden i Safari for at hente appen.");
+    await expect(note.getByRole("button", { name: "Kopiér link" })).toBeVisible();
+    await expect(note.getByText(/\/login$/)).toBeAttached();
+    await expect(page.getByRole("link", { name: "Åbn i Safari" })).toHaveCount(0);
+    await expect(page.getByLabel("E-mail")).toBeVisible();
   });
 });
 
@@ -220,7 +238,7 @@ test.describe("in Messenger on Android", () => {
   test("the login page has no form, only the way to Chrome", async ({ page }) => {
     await page.goto("/login");
     const move = page.getByRole("region", { name: "Åbn i Chrome" });
-    await expect(move).toContainText("Du er inde i Messenger");
+    await expect(move).toContainText("Appen kan ikke hentes inde i Messenger");
     await expect(move.getByRole("link", { name: "Åbn i Chrome" })).toHaveAttribute(
       "href",
       /^intent:\/\/[^/]+\/login#Intent;scheme=http;package=com\.android\.chrome;/,

@@ -103,7 +103,7 @@ export function mustMoveFrom(ua: string, maxTouchPoints = 0): RightBrowser | nul
   return guideFor(ua, maxTouchPoints) === "in-app" ? rightBrowserFor(ua, maxTouchPoints) : null;
 }
 
-/** The app a link was opened inside, by name, for "Du er inde i Messenger". */
+/** The app a link was opened inside, by name, for "Appen kan ikke hentes inde i Messenger". */
 export function inAppName(ua: string): string | null {
   if (/MessengerForiOS|Orca-Android|Messenger/i.test(ua)) return "Messenger";
   if (/Instagram/i.test(ua)) return "Instagram";
@@ -112,14 +112,13 @@ export function inAppName(ua: string): string | null {
 }
 
 /**
- * A link that opens `url` in that browser. An iPhone (iOS 17 and later) opens
- * `x-safari-https://` in Safari from any app; Android opens an `intent://` in Chrome, and
- * where Chrome is missing the fallback opens the page right here again.
+ * A link that opens `url` in Chrome on Android (`intent://`); where Chrome is missing the
+ * fallback opens the page right here again. An iPhone has no such link: `x-safari-https://`
+ * did nothing from Messenger and the other apps, so there the way is the link to copy.
  */
-export function openInHref(url: string, browser: RightBrowser) {
+export function openInChromeHref(url: string) {
   const { protocol, host, pathname, search } = new URL(url);
   const scheme = protocol.replace(":", "");
-  if (browser === "safari") return `x-safari-${scheme}://${host}${pathname}${search}`;
   return `intent://${host}${pathname}${search}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
 }
 
