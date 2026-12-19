@@ -76,6 +76,11 @@ export default function PrivacyPage() {
             har givet andre, bliver stående uden dit navn. Skylder du bøder, skal de betales først.
           </p>
           <p className="mt-2">
+            Holdets admin kan også slette dig som spiller. Så slettes din e-mail, adgangskode og dit profilbillede, og du
+            kommer af alle hold, men det, du har lavet — bøder, opslag, kommentarer og beskeder — bliver stående under
+            navnet &quot;Slettet spiller&quot; og et nummer. Bøder, du skylder, står til den nye sæson.
+          </p>
+          <p className="mt-2">
             Vil du have indsigt i, hvad der er gemt om dig, så kontakt holdets admin. Du kan også klage til Datatilsynet.
           </p>
         </section>

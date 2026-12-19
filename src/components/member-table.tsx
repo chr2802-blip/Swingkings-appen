@@ -8,12 +8,12 @@ import { MemberDialog } from "@/components/member-dialog";
 import { MemberRights } from "@/components/member-rights";
 import { ActionButton } from "@/components/action-button";
 import { ActionMenu } from "@/components/action-menu";
-import { removeMember } from "@/app/actions/teams";
+import { deletePlayer, removeMember } from "@/app/actions/teams";
 import { ResetPasswordButton } from "@/components/reset-password-button";
 
 /**
  * The admin's view of the roster: a tick for Bøder, Admin and kontingent per member,
- * saved on the press, and a menu for the rest: the Rettigheder tab of the team settings.
+ * saved on the press, and a menu for the rest: the Spillere tab of the team settings.
  */
 export function MemberTable({
   roster,
@@ -76,6 +76,17 @@ export function MemberTable({
                     variant="danger"
                     confirm={`Fjern ${member.name} fra holdet?`}
                     confirmLabel="Fjern fra holdet"
+                  />
+                )}
+                {member.userId !== userId && !member.superAdmin && (
+                  <ActionButton
+                    action={deletePlayer}
+                    fields={{ userId: member.userId }}
+                    label="Slet spiller"
+                    variant="danger"
+                    confirm={`Slet ${member.name}?`}
+                    explain={`${member.name} kommer af alle hold og kan ikke logge ind igen. Alt, hvad ${member.name} har lavet — bøder, opslag, kommentarer og beskeder — står videre under navnet "Slettet spiller".`}
+                    confirmLabel="Slet spiller"
                   />
                 )}
               </ActionMenu>
