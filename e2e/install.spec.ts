@@ -105,7 +105,7 @@ test.describe("in a phone's browser", () => {
     await expect(page.getByRole("link", { name: "Åbn appen" })).toHaveCount(0);
   });
 
-  test("with the app already on the phone, the gate and /hent-appen open it instead", async ({ page, loginAs }) => {
+  test("with the app already on the phone, the gate and /hent-appen say where to open it", async ({ page, loginAs }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "getInstalledRelatedApps", {
         value: () => Promise.resolve([{ platform: "webapp", url: `${location.origin}/manifest.webmanifest` }]),
@@ -115,8 +115,11 @@ test.describe("in a phone's browser", () => {
     await loginAs(anna);
     for (const path of ["/oversigt", "/hent-appen"]) {
       await page.goto(path);
-      const open = page.getByRole("link", { name: "Åbn appen" });
-      await expect(open).toHaveAttribute("href", /^intent:\/\/[^/]+\/oversigt#Intent;scheme=http;action=android\.intent\.action\.VIEW;end$/);
+      const note = page.getByRole("note", { name: "Appen er på din telefon" });
+      await expect(note).toContainText("Find Swingkings på din startskærm");
+      await expect(note).toContainText("Åbn i app");
+      // Chrome keeps a link to its own address in the tab: no button that would do nothing.
+      await expect(page.getByRole("link", { name: "Åbn appen" })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Hent appen" })).toHaveCount(0);
     }
   });

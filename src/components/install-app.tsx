@@ -13,7 +13,6 @@ import {
   isIosGuide,
   isPhone,
   mustMoveFrom,
-  openAppHref,
   openInHref,
   rightBrowserFor,
   type Guide,
@@ -971,21 +970,29 @@ function InstallOrMove({ serverGuide, onInstalled }: { serverGuide?: Guide; onIn
 }
 
 /**
- * "Åbn appen" where Chrome on Android says the app is already on this phone
- * (`getInstalledRelatedApps`): an `intent://` to our own address, which Android hands to the
- * installed app. iPhones cannot tell nor open it, so there it stays "Hent appen".
+ * Where Chrome on Android says the app is already on this phone (`getInstalledRelatedApps`):
+ * the way to it, in words. No link opens it from here: Chrome keeps a link to its own
+ * address in the tab, `intent://` too. iPhones cannot tell, so there it stays "Hent appen".
  */
 function OpenOrInstall({ serverGuide, onInstalled }: { serverGuide?: Guide; onInstalled?: () => void }) {
   const onPhone = useAppOnPhone();
-  const [href, setHref] = useState<string | undefined>(undefined);
-  useEffect(() => {
-    if (onPhone) setHref(openAppHref(new URL("/oversigt", window.location.href).href));
-  }, [onPhone]);
   if (!onPhone) return <InstallOrMove serverGuide={serverGuide} onInstalled={onInstalled} />;
   return (
-    <a href={href} className={buttonClass("primary", "w-full rounded-2xl py-3.5 text-base font-semibold shadow-md")}>
-      Åbn appen
-    </a>
+    <div role="note" aria-label="Appen er på din telefon" className="animate-pop space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+      <div className="flex items-center gap-3">
+        <AppTile className="h-11 w-11" />
+        <p className="font-semibold text-emerald-900">Appen ligger allerede på din telefon</p>
+      </div>
+      <ol className="space-y-2.5">
+        <ByHand number={1}>
+          Find <Chip>Swingkings</Chip> på din startskærm, og åbn den dér
+        </ByHand>
+        <ByHand number={2}>
+          Eller tryk på <Chip icon={<DotsIcon vertical className="h-4 w-4" />}>Menu</Chip> øverst til højre her i Chrome, og
+          vælg <Chip>Åbn i app</Chip>
+        </ByHand>
+      </ol>
+    </div>
   );
 }
 
