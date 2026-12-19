@@ -280,6 +280,13 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   a plain link to the front page's whole address, which Android hands to the app (an `intent://` stayed in Chrome), with
   where else to open it under it. The e2e fixture opens every page as the installed app;
   `test.use({ installedApp: false })` opens it in the browser.
+- **Easter eggs** (`src/lib/easter-eggs.ts`, pure, tested without a clock): the
+  tabertrøje (`LoserShirt`) beside whoever has lost the most settled challenges this season
+  (`loserShirts`/`mostLosses`, shared on a tie) on the board and their page; on the front page
+  between midnight and six before a match that day, "Burde du ikke sove?" with
+  `/glem-det.jpg`, once a night (`NightBeforeMatch`, read on the phone's clock); and words in
+  a new chat message ("sejr", "mål", "øl", "aflyst"…) rain emojis once (`chatEffect`,
+  `EmojiRain`, none for reduced motion). They never stand in the way of a real action.
 - **Push and realtime are optional** and silent when unconfigured; the push from `notify`
   and `announce` run after the response via `after()`.
 - **Open pages stay current through Realtime nudges** (`src/lib/realtime-topic.ts`): the

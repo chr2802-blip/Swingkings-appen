@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { TeamUser } from "@/lib/auth";
 import { canManageFines } from "@/lib/access";
 import { teamDb } from "@/lib/team-db";
-import { challengeRowSelect, fineBoard, fineHistory, matchOptions, monthKings } from "@/lib/fine-data";
+import { challengeRowSelect, fineBoard, fineHistory, loserShirts, matchOptions, monthKings } from "@/lib/fine-data";
 import { fineUnits, kr } from "@/lib/money";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { Avatar } from "@/components/photo";
@@ -11,7 +11,7 @@ import { SwipePages } from "@/components/swipe-pages";
 import { FineHistory, historyItems } from "@/components/fine-history";
 import { FineCreateMenu } from "@/components/fine-create-menu";
 import { FineTypeDialog } from "@/components/fine-type-dialog";
-import { Crown } from "@/components/crest";
+import { Crown, LoserShirt } from "@/components/crest";
 import { LiveRefresh } from "@/components/live-refresh";
 import { FINES_CHANGED } from "@/lib/realtime-topic";
 
@@ -39,9 +39,10 @@ type Board = Awaited<ReturnType<typeof fineBoard>>;
  */
 export async function FinesScreen({ user, show }: { user: TeamUser; show: (typeof FINE_PAGES)[number] }) {
   const db = teamDb(user.teamId);
-  const [board, kings, history, matches, pending] = await Promise.all([
+  const [board, kings, shirts, history, matches, pending] = await Promise.all([
     fineBoard(user.teamId),
     monthKings(user.teamId),
+    loserShirts(user.teamId),
     fineHistory(user.teamId, { take: HISTORY }),
     matchOptions(user.teamId),
     db.challenge.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "desc" }, select: challengeRowSelect }),
@@ -111,7 +112,7 @@ export async function FinesScreen({ user, show }: { user: TeamUser; show: (typeo
           {
             href: "/boder",
             title: "Bødetavlen",
-            children: <BoardPage userId={user.id} board={board} kings={kings.userIds} />,
+            children: <BoardPage userId={user.id} board={board} kings={kings.userIds} shirts={shirts.userIds} />,
           },
           {
             href: "/boder/historik",
@@ -140,7 +141,7 @@ export async function FinesScreen({ user, show }: { user: TeamUser; show: (typeo
  * Beside the place an arrow says how far they have moved since a week ago (`standings`).
  * Who owes the same shares the place.
  */
-function BoardPage({ userId, board, kings }: { userId: string; board: Board; kings: string[] }) {
+function BoardPage({ userId, board, kings, shirts }: { userId: string; board: Board; kings: string[]; shirts: string[] }) {
   return (
     <Card padded={false}>
       <div
@@ -179,6 +180,12 @@ function BoardPage({ userId, board, kings }: { userId: string; board: Board; kin
                       <span title="Månedens bødekonge" className="flex items-center">
                         <Crown className="h-4 w-4" />
                         <span className="sr-only">(månedens bødekonge)</span>
+                      </span>
+                    )}
+                    {shirts.includes(row.userId) && (
+                      <span title="Tabertrøjen: flest tabte udfordringer" className="flex items-center">
+                        <LoserShirt className="h-4 w-4" />
+                        <span className="sr-only">(tabertrøjen)</span>
                       </span>
                     )}
                     {!person.onTeam && <span className="text-xs font-normal text-slate-400">(ikke på holdet)</span>}

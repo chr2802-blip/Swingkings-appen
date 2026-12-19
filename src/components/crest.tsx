@@ -42,3 +42,19 @@ export function Crown({ className = "h-6 w-6" }: { className?: string }) {
 export function StripeBand({ className = "h-1.5" }: { className?: string }) {
   return <div aria-hidden className={`stripes-fine ${className}`} />;
 }
+
+/** The tabertrøje: a worn, muddy brown shirt for whoever has lost the most challenges. */
+export function LoserShirt({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={`shrink-0 ${className}`}>
+      <path
+        d="M8.5 3 3 6l2 4.5 2.2-1V21h9.6V9.5l2.2 1L21 6l-5.5-3c-.6 1.4-1.9 2.2-3.5 2.2S9.1 4.4 8.5 3Z"
+        fill="#9a7b5a"
+        stroke="#5c4632"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path d="M9.5 13.5c1 .8 1.6.6 2.4-.2M13 16.8c.8.5 1.5.4 2-.3" stroke="#5c4632" strokeWidth="1.1" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}

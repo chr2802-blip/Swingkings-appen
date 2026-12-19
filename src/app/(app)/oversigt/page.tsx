@@ -22,6 +22,7 @@ import { HomeBanner } from "@/components/home-banner";
 import { playerTasksHref } from "@/components/player-link";
 import { FixtureCard } from "@/components/fixture-card";
 import { clubLogos } from "@/lib/club-logos";
+import { NightBeforeMatch } from "@/components/night-before-match";
 
 export default async function OverviewPage() {
   const user = await requireTeamUser();
@@ -189,6 +190,13 @@ export default async function OverviewPage() {
       <TeamFeed user={user} />
       {/* The feed and the fine box's board above read themselves again when a teammate changes them. */}
       <LiveRefresh events={[FEED_CHANGED, FINES_CHANGED]} />
+      <NightBeforeMatch
+        match={
+          nextFixture?.opponent
+            ? { id: nextFixture.id, opponent: nextFixture.opponent, startsAt: nextFixture.startsAt.toISOString() }
+            : null
+        }
+      />
     </div>
   );
 }
