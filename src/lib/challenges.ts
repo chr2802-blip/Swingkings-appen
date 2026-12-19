@@ -56,3 +56,16 @@ export const CHALLENGE_STATUS_LABEL: Record<ChallengeStatus, string> = {
   PENDING: "Venter på godkendelse",
   SETTLED: "Godkendt",
 };
+
+/**
+ * Who wears the tabertrøje: whoever has lost the most challenges this season (the settled
+ * ones; a new season deletes them all). Those tied for most share it; nobody has lost, nobody
+ * wears it.
+ */
+export function mostLosses(loserIds: string[]) {
+  const losses = new Map<string, number>();
+  for (const id of loserIds) losses.set(id, (losses.get(id) ?? 0) + 1);
+  const top = Math.max(0, ...losses.values());
+  if (top === 0) return { userIds: [] as string[], losses: 0 };
+  return { userIds: [...losses].filter(([, count]) => count === top).map(([id]) => id).sort(), losses: top };
+}

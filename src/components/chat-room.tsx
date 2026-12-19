@@ -19,6 +19,8 @@ import { quoteOf } from "@/lib/chat-quote";
 import { withLatest, withOlder, without } from "@/lib/chat-pages";
 import { MentionList, useMentionPicker, type MentionMember } from "@/components/mention-picker";
 import { MentionText } from "@/components/mention-text";
+import { EmojiRain } from "@/components/emoji-rain";
+import { chatEffect } from "@/lib/easter-eggs";
 
 /** Poll fast while the socket is not live, slowly while it is (the poll is then only a safety net). */
 const POLL_MS = 5_000;
@@ -139,11 +141,20 @@ export function ChatRoom({
   // page, not the last message to the foot of the screen: the message box and the tab bar
   // stand over that foot, and the newest message landed under them. At the end the box
   // rests below the messages instead.
+  // A new message with a word that rains (`chatEffect`) rains, for whoever sent or got it.
+  const [shower, setShower] = useState<{ id: string; emojis: string[] } | null>(null);
+  /** When the newest message rained or could have: a message deleted after it does not rain the one before again. */
+  const newestAt = useRef(initial.messages.at(-1)?.createdAt ?? "");
   useEffect(() => {
-    const newest = messages.at(-1)?.id;
-    if (newest !== lastId.current) {
-      lastId.current = newest;
+    const newest = messages.at(-1);
+    if (newest?.id !== lastId.current) {
+      lastId.current = newest?.id;
       toEnd("smooth");
+      if (newest && newest.createdAt > newestAt.current) {
+        newestAt.current = newest.createdAt;
+        const emojis = chatEffect(newest.body);
+        if (emojis) setShower({ id: newest.id, emojis });
+      }
     }
   }, [messages]);
   useEffect(() => {
@@ -244,6 +255,7 @@ export function ChatRoom({
           </button>
         )}
       </div>
+      <EmojiRain shower={shower} />
       <ol className="flex-1 space-y-3 pb-4">
         {messages.length === 0 && (
           <li className="py-16 text-center text-sm text-slate-500">Ingen beskeder endnu. Sig hej til holdet 👋</li>

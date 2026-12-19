@@ -10,7 +10,7 @@ import {
   saveFineType,
   setFinePayment,
 } from "@/app/actions/fines";
-import { fineBoard, fineDetails, fineHistory, matchOptions, monthKings } from "@/lib/fine-data";
+import { fineBoard, fineDetails, fineHistory, loserShirts, matchOptions, monthKings } from "@/lib/fine-data";
 import { formData, makeMatch, makeMember, makeSquad, signIn } from "../helpers/factories";
 import { expectDenied, expectRedirectToLogin } from "../helpers/expect";
 
@@ -447,6 +447,24 @@ describe("challenges", () => {
 });
 
 describe("fine data", () => {
+  it("puts the tabertrøje on whoever lost the most settled challenges, on this team only", async () => {
+    const { team, admin, anna, bo } = await makeSquad();
+    const other = await makeSquad("Andet hold");
+    const lost = (teamId: string, winnerId: string, loserId: string, status: "PENDING" | "SETTLED" = "SETTLED") =>
+      prisma.challenge.create({ data: { teamId, reportedById: winnerId, winnerId, loserId, description: "x", units: 1, status } });
+    expect(await loserShirts(team.id)).toEqual({ userIds: [], losses: 0 });
+    await lost(team.id, anna.id, bo.id);
+    await lost(team.id, admin.id, bo.id);
+    await lost(team.id, bo.id, anna.id);
+    // Waiting for approval: not lost yet.
+    await lost(team.id, bo.id, anna.id, "PENDING");
+    // Another team's losses are its own.
+    await lost(other.team.id, other.bo.id, other.anna.id);
+    await lost(other.team.id, other.bo.id, other.anna.id);
+    await lost(other.team.id, other.bo.id, other.anna.id);
+    expect(await loserShirts(team.id)).toEqual({ userIds: [bo.id], losses: 2 });
+  });
+
   it("crowns this month's most-fined, and lists recent matches as options", async () => {
     const { team, treasurer, anna, bo } = await makeSquad();
     const fine = (playerId: string, units: number, createdAt = new Date()) =>

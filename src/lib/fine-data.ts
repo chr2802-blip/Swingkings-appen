@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { teamDb } from "./team-db";
 import { balances, fineKings } from "./money";
+import { mostLosses } from "./challenges";
 import { standings, STANDINGS_WEEK_MS } from "./standings";
 import { teamRoster } from "./roster";
 import { kickoffLabel, startOfMonthInZone } from "./time";
@@ -79,6 +80,12 @@ export async function monthKings(teamId: string) {
     select: { playerId: true, units: true, unitPriceKr: true },
   });
   return fineKings(fines);
+}
+
+/** Who wears the tabertrøje: the most challenges lost this season (`mostLosses`). */
+export async function loserShirts(teamId: string) {
+  const lost = await teamDb(teamId).challenge.findMany({ where: { status: "SETTLED" }, select: { loserId: true } });
+  return mostLosses(lost.map((c) => c.loserId));
 }
 
 /** What a fine's row in a list shows: who, what for, how much, when — no more. */

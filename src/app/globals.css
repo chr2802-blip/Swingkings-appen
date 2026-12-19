@@ -509,6 +509,27 @@ h1,
   border-radius: inherit;
 }
 
+/* `EmojiRain`: a word in the chat sends these down the screen once. */
+@keyframes emoji-fall {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    translate: var(--drift, 0px) 110vh;
+    rotate: 200deg;
+    opacity: 0;
+  }
+}
+
+.emoji-drop {
+  animation: emoji-fall 1.7s ease-in both;
+}
+
 @keyframes pop {
   0% {
     scale: 1;

@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import type { TeamUser } from "@/lib/auth";
 import { canManageFines, ROLE_LABEL, SUPER_ADMIN_LABEL } from "@/lib/access";
 import { teamDb } from "@/lib/team-db";
-import { challengeRowSelect, fineBoard, fineHistory, matchOptions } from "@/lib/fine-data";
+import { challengeRowSelect, fineBoard, fineHistory, loserShirts, matchOptions } from "@/lib/fine-data";
+import { LoserShirt } from "@/components/crest";
 import { kr } from "@/lib/money";
 import Link from "next/link";
 import {
@@ -89,7 +90,7 @@ export async function PlayerScreen({
   const self = id === user.id;
   const managesFines = canManageFines(user, user.teamId);
 
-  const [fines, matches, activities, openChallenges, pastChallenges, openTasks, doneTasks] =
+  const [fines, matches, activities, openChallenges, pastChallenges, openTasks, doneTasks, shirts] =
     await Promise.all([
       fineHistory(user.teamId, { playerId: id }),
       matchOptions(user.teamId),
@@ -122,6 +123,7 @@ export async function PlayerScreen({
         take: RECENT,
         select: TASK_SELECT,
       }),
+      loserShirts(user.teamId),
     ]);
   const challenges = [...openChallenges, ...pastChallenges];
   const tasks = [...openTasks, ...doneTasks];
@@ -146,6 +148,7 @@ export async function PlayerScreen({
         board={board}
         managesFines={managesFines}
         openTasks={openTasks.length}
+        lostMost={shirts.userIds.includes(id) ? shirts.losses : null}
       />
 
       <PlayerCreateMenu
@@ -315,6 +318,7 @@ function PlayerHeader({
   board,
   managesFines,
   openTasks,
+  lostMost,
 }: {
   id: string;
   self: boolean;
@@ -325,6 +329,8 @@ function PlayerHeader({
   managesFines: boolean;
   /** Their jobs not yet done, counted beside their fines. */
   openTasks: number;
+  /** How many challenges they have lost, when that is the most on the team: the tabertrøje. */
+  lostMost: number | null;
 }) {
   const paying = board.paymentOpenedAt !== null;
   const paid = board.paid.has(id);
@@ -364,6 +370,12 @@ function PlayerHeader({
               {badges.length > 0 && <p className="truncate text-xs text-white/80">{badges.join(" · ")}</p>}
               {member && (
                 <p className="mt-1.5 flex flex-wrap items-center gap-2">
+                  {lostMost !== null && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-[#5c4632]">
+                      <LoserShirt className="h-3.5 w-3.5" />
+                      Tabertrøjen · {lostMost} tabte
+                    </span>
+                  )}
                   {member.duesPaid ? (
                     <Badge tone="green">Kontingent betalt</Badge>
                   ) : (
