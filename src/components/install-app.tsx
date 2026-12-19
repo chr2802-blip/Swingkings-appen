@@ -971,27 +971,36 @@ function InstallOrMove({ serverGuide, onInstalled }: { serverGuide?: Guide; onIn
 
 /**
  * Where Chrome on Android says the app is already on this phone (`getInstalledRelatedApps`):
- * the way to it, in words. No link opens it from here: Chrome keeps a link to its own
- * address in the tab, `intent://` too. iPhones cannot tell, so there it stays "Hent appen".
+ * "Åbn appen", a plain link to our own front page, which Android hands to the installed
+ * app. Should it stay in the tab, the steps under it say where else the app is.
+ * iPhones cannot tell, so there it stays "Hent appen".
  */
 function OpenOrInstall({ serverGuide, onInstalled }: { serverGuide?: Guide; onInstalled?: () => void }) {
   const onPhone = useAppOnPhone();
+  // The whole address, as a link from anywhere else would be: a page load, never Next's own
+  // navigation inside the tab, which Android would not see.
+  const [href, setHref] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    setHref(`${window.location.origin}/`);
+  }, []);
   if (!onPhone) return <InstallOrMove serverGuide={serverGuide} onInstalled={onInstalled} />;
   return (
-    <div role="note" aria-label="Appen er på din telefon" className="animate-pop space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-      <div className="flex items-center gap-3">
-        <AppTile className="h-11 w-11" />
-        <p className="font-semibold text-emerald-900">Appen ligger allerede på din telefon</p>
+    <div className="space-y-3">
+      <a href={href} className={buttonClass("primary", "w-full rounded-2xl py-3.5 text-base font-semibold shadow-md")}>
+        Åbn appen
+      </a>
+      <div role="note" aria-label="Appen er på din telefon" className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <p className="text-sm font-semibold text-slate-900">Åbner den ikke?</p>
+        <ol className="space-y-2.5">
+          <ByHand number={1}>
+            Find <Chip>Swingkings</Chip> på din startskærm, og åbn den dér
+          </ByHand>
+          <ByHand number={2}>
+            Eller tryk på <Chip icon={<DotsIcon vertical className="h-4 w-4" />}>Menu</Chip> øverst til højre her i Chrome, og
+            vælg <Chip>Åbn i app</Chip>
+          </ByHand>
+        </ol>
       </div>
-      <ol className="space-y-2.5">
-        <ByHand number={1}>
-          Find <Chip>Swingkings</Chip> på din startskærm, og åbn den dér
-        </ByHand>
-        <ByHand number={2}>
-          Eller tryk på <Chip icon={<DotsIcon vertical className="h-4 w-4" />}>Menu</Chip> øverst til højre her i Chrome, og
-          vælg <Chip>Åbn i app</Chip>
-        </ByHand>
-      </ol>
     </div>
   );
 }
