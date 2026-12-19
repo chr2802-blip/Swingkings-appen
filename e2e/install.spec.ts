@@ -2,6 +2,11 @@ import { test, expect } from "./helpers/fixtures";
 import { createHash, randomBytes } from "node:crypto";
 import { db, squad } from "./helpers/database";
 
+const SAFARI_18 =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+// iOS 26 keeps saying "iPhone OS 18_6"; only Safari's own version tells.
+const SAFARI_26 =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 const IPHONE_CHROME =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.119 Mobile/15E148 Safari/604.1";
 const MESSENGER_IPHONE =
@@ -123,6 +128,29 @@ test.describe("in a phone's browser", () => {
   });
 });
 
+for (const [ua, version, first, other, otherFirst] of [
+  [SAFARI_26, "26", "Tryk på Mere ved adressefeltet", "Vis trinene for iOS 18 og ældre", "Tryk på Del i bjælken nederst"],
+  [SAFARI_18, "18", "Tryk på Del i bjælken nederst", "Vis trinene for iOS 26", "Tryk på Mere ved adressefeltet"],
+] as const) {
+  test.describe(`in Safari on iOS ${version}`, () => {
+    test.use({ installedApp: false, userAgent: ua });
+
+    test("the guide shows this iPhone's steps, and the other look's on request", async ({ page, loginAs }) => {
+      const { anna } = await squad();
+      await loginAs(anna);
+      await page.goto("/hent-appen");
+      await page.getByRole("button", { name: "Hent appen" }).click();
+      const guide = page.getByRole("dialog", { name: "Hent appen på din iPhone" });
+      const steps = guide.getByRole("listitem");
+      await expect(steps.first()).toContainText(first);
+      await expect(guide).toContainText("Ser det anderledes ud?");
+      await guide.getByRole("button", { name: other }).click();
+      await expect(steps.first()).toContainText(otherFirst);
+      await expect(guide.getByRole("button", { name: other })).toHaveCount(0);
+    });
+  });
+}
+
 test.describe("in Chrome on an iPhone", () => {
   test.use({ installedApp: false, userAgent: IPHONE_CHROME });
 
@@ -132,7 +160,10 @@ test.describe("in Chrome on an iPhone", () => {
     await page.goto("/oversigt");
     await expect(page.getByRole("link", { name: "Åbn i Safari" })).toHaveCount(0);
     await page.getByRole("button", { name: "Hent appen" }).click();
-    await expect(page.getByRole("dialog", { name: "Hent appen på din iPhone" })).toContainText("her i Chrome");
+    const guide = page.getByRole("dialog", { name: "Hent appen på din iPhone" });
+    await expect(guide).toContainText("her i Chrome");
+    // Chrome draws its own bars, the same on every iOS: one set of steps.
+    await expect(guide).not.toContainText("Ser det anderledes ud?");
   });
 
   test("the login page is the form, with no word about Safari", async ({ page }) => {

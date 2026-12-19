@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { guideFor, inAppName, isPhone, mustMoveFrom, NEEDS_APP_SCRIPT, openAppHref, openInHref, rightBrowserFor } from "@/lib/install";
+import { guideFor, inAppName, iosSafariLook, isPhone, mustMoveFrom, NEEDS_APP_SCRIPT, openAppHref, openInHref, rightBrowserFor } from "@/lib/install";
 
 const UA = {
   iphoneSafari:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+  iphoneSafari26:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  iphoneSafari16:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
   iphoneChrome:
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0.7204.119 Mobile/15E148 Safari/604.1",
   iphoneFirefox:
@@ -81,6 +85,19 @@ describe("rightBrowserFor", () => {
   it("sends a computer nowhere", () => {
     expect(rightBrowserFor(UA.macChrome)).toBeNull();
     expect(rightBrowserFor("")).toBeNull();
+  });
+});
+
+describe("iosSafariLook", () => {
+  it("reads Safari's own version, since iOS 26 says it is 18 in the system's", () => {
+    expect(iosSafariLook(UA.iphoneSafari26)).toBe("ios-26");
+    expect(iosSafariLook(UA.iphoneSafari)).toBe("ios-18");
+    expect(iosSafariLook(UA.iphoneSafari16)).toBe("ios-18");
+  });
+
+  it("takes the newest look when Safari names no version", () => {
+    expect(iosSafariLook(UA.iphoneFacebook)).toBe("ios-26");
+    expect(iosSafariLook("")).toBe("ios-26");
   });
 });
 

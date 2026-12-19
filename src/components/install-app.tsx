@@ -9,6 +9,7 @@ import { Button, buttonClass } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
 import {
   inAppName,
+  iosSafariLook,
   isIosGuide,
   isPhone,
   mustMoveFrom,
@@ -16,6 +17,7 @@ import {
   openInHref,
   rightBrowserFor,
   type Guide,
+  type IosSafariLook,
   type RightBrowser,
 } from "@/lib/install";
 import { useAppOnPhone, useInstall, waitForPrompt } from "@/lib/install-client";
@@ -144,8 +146,56 @@ const iosAdd: Step[] = [
   OPEN_FROM_HOME,
 ];
 
-const GUIDES: Record<Guide, { title: string; intro?: string; steps: Step[] }> = {
-  "ios-safari": {
+type GuideText = { title: string; intro?: string; steps: Step[] };
+
+/** Safari on an iPhone, as it looks on iOS 26 and as it looked before (`iosSafariLook`). */
+const IOS_SAFARI: Record<IosSafariLook, GuideText> = {
+  "ios-26": {
+    title: "Hent appen på din iPhone",
+    intro: "Det tager under et minut. Følg trinene her i Safari:",
+    steps: [
+      {
+        icon: <DotsIcon />,
+        title: (
+          <>
+            Tryk på <Chip icon={<DotsIcon className="h-4 w-4" />}>Mere</Chip> ved adressefeltet
+          </>
+        ),
+        hint: "De tre prikker nederst til højre. Har du adressefeltet øverst, sidder de dér.",
+      },
+      {
+        icon: <ShareIcon />,
+        title: (
+          <>
+            Vælg <Chip icon={<ShareIcon className="h-4 w-4" />}>Del</Chip>
+          </>
+        ),
+      },
+      {
+        icon: <AddSquareIcon />,
+        title: (
+          <>
+            Vælg <Chip icon={<AddSquareIcon className="h-4 w-4" />}>Føj til hjemmeskærm</Chip>
+          </>
+        ),
+        hint: (
+          <>
+            Kan du ikke se den, så tryk på <Chip>Vis flere</Chip> og find den dér.
+          </>
+        ),
+      },
+      {
+        icon: <CheckIcon />,
+        title: (
+          <>
+            Lad <Chip>Åbn som webapp</Chip> være slået til, og tryk <Chip>Tilføj</Chip>
+          </>
+        ),
+      },
+      OPEN_FROM_HOME,
+    ],
+  },
+  "ios-18": {
     title: "Hent appen på din iPhone",
     intro: "Det tager under et minut. Følg de fire trin her i Safari:",
     steps: [
@@ -153,19 +203,41 @@ const GUIDES: Record<Guide, { title: string; intro?: string; steps: Step[] }> = 
         icon: <ShareIcon />,
         title: (
           <>
-            Tryk på <Chip icon={<ShareIcon className="h-4 w-4" />}>Del</Chip>
+            Tryk på <Chip icon={<ShareIcon className="h-4 w-4" />}>Del</Chip> i bjælken nederst
           </>
         ),
-        hint: (
+        hint: "Ser du ikke bjælken, så rul lidt op på siden. Har du adressefeltet øverst, sidder Del ved siden af det.",
+      },
+      {
+        icon: <AddSquareIcon />,
+        title: (
           <>
-            Den sidder i Safaris bjælke nederst på skærmen. Ser du den ikke, så tryk først på{" "}
-            <Chip icon={<DotsIcon className="h-4 w-4" />}>Mere</Chip>
+            Vælg <Chip icon={<AddSquareIcon className="h-4 w-4" />}>Føj til hjemmeskærm</Chip>
+          </>
+        ),
+        hint: "Rul lidt ned i listen, under de andre apps.",
+      },
+      {
+        icon: <CheckIcon />,
+        title: (
+          <>
+            Tryk <Chip>Tilføj</Chip> øverst til højre
           </>
         ),
       },
-      ...iosAdd,
+      OPEN_FROM_HOME,
     ],
   },
+};
+
+/** The other look's steps, behind "Ser det anderledes ud?", for when the guess is wrong. */
+const OTHER_LOOK: Record<IosSafariLook, { look: IosSafariLook; label: string }> = {
+  "ios-26": { look: "ios-18", label: "Vis trinene for iOS 18 og ældre" },
+  "ios-18": { look: "ios-26", label: "Vis trinene for iOS 26" },
+};
+
+const GUIDES: Record<Guide, GuideText> = {
+  "ios-safari": IOS_SAFARI["ios-26"],
   "ios-chrome": {
     title: "Hent appen på din iPhone",
     intro: "Det tager under et minut. Følg de fire trin her i Chrome:",
@@ -384,7 +456,13 @@ function InstallGuide({
   /** Chrome's prompt arrived while the guide was open: install with one tap after all. */
   oneTap?: () => void;
 }) {
-  const { title, intro, steps } = GUIDES[guide];
+  // Safari on an iPhone: the steps for how it looks on this phone, the other look on request.
+  const [look, setLook] = useState<IosSafariLook>("ios-26");
+  useEffect(() => {
+    setLook(iosSafariLook(navigator.userAgent));
+  }, []);
+  const safari = guide === "ios-safari";
+  const { title, intro, steps } = safari ? IOS_SAFARI[look] : GUIDES[guide];
   const showLink = guide === "in-app" || guide === "desktop";
   return (
     <Modal open={open} onClose={onClose} title={title} size="drawer">
@@ -401,7 +479,7 @@ function InstallGuide({
           intro && <p className="text-sm text-slate-600">{intro}</p>
         )}
         {steps.length > 0 && (
-          <ol className="space-y-2.5">
+          <ol key={safari ? look : guide} className="space-y-2.5">
             {steps.map((step, index) => (
               <li
                 key={index}
@@ -423,6 +501,18 @@ function InstallGuide({
               </li>
             ))}
           </ol>
+        )}
+        {safari && (
+          <div className="rounded-2xl bg-slate-50 px-3 py-2 text-center text-sm text-slate-600">
+            Ser det anderledes ud?{" "}
+            <button
+              type="button"
+              onClick={() => setLook(OTHER_LOOK[look].look)}
+              className="press-text tap-inline font-semibold text-[var(--accent-text)] underline"
+            >
+              {OTHER_LOOK[look].label}
+            </button>
+          </div>
         )}
         {showLink && <CopyLink />}
         {guide.startsWith("android-") && (

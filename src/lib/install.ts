@@ -46,6 +46,19 @@ export function guideFor(ua: string, maxTouchPoints = 0): Guide {
   return "android-other";
 }
 
+/**
+ * How Safari on an iPhone looks, for the steps of its guide. iOS 26 redrew it: the share
+ * button sits behind "…" beside the address field, and "Åbn som webapp" is asked. Read
+ * from Safari's own version (`Version/26`), since iOS 26 freezes the system's version in
+ * the user agent at 18. Without one, the newest look: most phones are up to date.
+ */
+export type IosSafariLook = "ios-26" | "ios-18";
+
+export function iosSafariLook(ua: string): IosSafariLook {
+  const version = /Version\/(\d+)/.exec(ua);
+  return version && Number(version[1]) < 26 ? "ios-18" : "ios-26";
+}
+
 export function isPhone(guide: Guide) {
   return guide !== "desktop";
 }
