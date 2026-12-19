@@ -275,7 +275,8 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   Inside another app (Messenger, Facebook…) (`mustMoveFrom`)
   login and invitations show no form at all, only the way out (`RightBrowserFirst`), which
   tries once by itself; elsewhere a notice sits above the form. On a phone, "Fortsæt uden
-  appen" (`ContinueWithout`) is a joke: it only shows `/glem-det.jpg`. The e2e fixture opens every page as the installed app;
+  appen" (`ContinueWithout`) is a joke: it only shows `/glem-det.jpg`. Safari's guide has steps per look (`iosSafariLook`: iOS 26 or 18 and older, read from
+  Safari's `Version/`, since iOS 26 says "iPhone OS 18_6"), and "Ser det anderledes ud?" shows the other. The e2e fixture opens every page as the installed app;
   `test.use({ installedApp: false })` opens it in the browser.
 - **Push and realtime are optional** and silent when unconfigured; the push from `notify`
   and `announce` run after the response via `after()`.
