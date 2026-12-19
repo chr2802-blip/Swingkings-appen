@@ -268,11 +268,11 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   with `data-needs-app` on <html>, and CSS swaps the `(app)` layout's `.app-shell` for
   `AppGate` (`src/components/install-app.tsx`): no way past but "Log ud". Login, `/join`,
   `/hent-appen`, `/privatliv` and `/ny-adgangskode` work in a browser; a computer uses the
-  whole app in one. Installing is from Safari on an iPhone and Chrome on Android: in any
-  other browser or app (Messenger, Chrome on iPhone, Samsung Internet) `rightBrowserFor`
+  whole app in one. Installing is from Safari or Chrome on an iPhone and Chrome on Android: in any
+  other browser or app (Messenger, Facebook, Samsung Internet) `rightBrowserFor`
   says where to go and "Åbn i Safari/Chrome" opens the page there (`openInHref`:
   `x-safari-https://`, `intent://`), on the gate, /hent-appen, login and invitations.
-  Inside another app (Messenger, Facebook…) and in Chrome on an iPhone (`mustMoveFrom`)
+  Inside another app (Messenger, Facebook…) (`mustMoveFrom`)
   login and invitations show no form at all, only the way out (`RightBrowserFirst`), which
   tries once by itself; elsewhere a notice sits above the form. On a phone, "Fortsæt uden
   appen" (`ContinueWithout`) is a joke: it only shows `/glem-det.jpg`. The e2e fixture opens every page as the installed app;

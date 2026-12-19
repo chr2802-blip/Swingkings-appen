@@ -8,7 +8,6 @@ import { Modal, ModalBody, ModalFooter } from "@/components/modal";
 import { Button, buttonClass } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
 import {
-  guideFor,
   inAppName,
   isIosGuide,
   isPhone,
@@ -27,7 +26,7 @@ import { useAppOnPhone, useInstall, waitForPrompt } from "@/lib/install-client";
  * invitations and `/hent-appen` work in a browser). One button everywhere ("Hent appen"):
  * on Android it opens Chrome's own install prompt, on an iPhone — which has none — it opens
  * a drawer that walks through the share sheet step by step. In the wrong browser
- * (Messenger, Chrome on an iPhone, Samsung Internet…) `OpenInRightBrowser` comes first:
+ * (Messenger, Facebook, Samsung Internet…) `OpenInRightBrowser` comes first:
  * one press to Safari or Chrome. On a computer the app works in the browser, with a card
  * on the overview and a section on the profile.
  */
@@ -771,13 +770,12 @@ function WrongBrowserNotice({ browser }: { browser: RightBrowser }) {
   );
 }
 
-type Move = { must: RightBrowser | null; may: RightBrowser | null; inApp: boolean; app: string | null };
+type Move = { must: RightBrowser | null; may: RightBrowser | null; app: string | null };
 
 function moveFor(ua: string, maxTouchPoints = 0): Move {
   return {
     must: mustMoveFrom(ua, maxTouchPoints),
     may: rightBrowserFor(ua, maxTouchPoints),
-    inApp: guideFor(ua, maxTouchPoints) === "in-app",
     app: inAppName(ua),
   };
 }
@@ -805,11 +803,11 @@ function ByHand({ number, children }: { number: number; children: React.ReactNod
 
 /**
  * In place of the login and invitation forms where Swingkings cannot be used (`mustMoveFrom`):
- * Messenger, Facebook, Chrome on an iPhone. The page tries once by itself to open in the
+ * Messenger, Facebook, Instagram. The page tries once by itself to open in the
  * right browser, then waits for the press; the app's own menu and the link are the way
  * when neither works.
  */
-function MoveFirst({ browser, inApp, app }: { browser: RightBrowser; inApp: boolean; app: string | null }) {
+function MoveFirst({ browser, app }: { browser: RightBrowser; app: string | null }) {
   const name = BROWSER_NAME[browser];
   useEffect(() => {
     // Once per page in this tab: if the phone sends them back here, the button is it.
@@ -827,34 +825,21 @@ function MoveFirst({ browser, inApp, app }: { browser: RightBrowser; inApp: bool
       <div className="space-y-2">
         <p className="font-display text-xl leading-tight">Åbn siden i {name}</p>
         <p className="text-sm text-slate-600">
-          {inApp
-            ? `Du er inde i ${app ?? "en anden app"}, og herfra kan Swingkings ikke hentes. Det klares i ${name}, så tryk her:`
-            : `På iPhone hentes Swingkings fra Safari, ikke fra Chrome. Tryk her, så fortsætter du dér:`}
+          Du er inde i {app ?? "en anden app"}, og herfra kan Swingkings ikke hentes. Det klares i {name}, så tryk her:
         </p>
       </div>
       <OpenInRightBrowser browser={browser} plain />
       <div className="space-y-3 border-t border-slate-100 pt-4">
         <p className="text-sm font-semibold text-slate-900">Sker der ikke noget?</p>
         <ol className="space-y-2.5">
-          {inApp ? (
-            <>
-              <ByHand number={1}>
-                Tryk på <Chip icon={<DotsIcon vertical={browser === "chrome"} className="h-4 w-4" />}>Menu</Chip>{" "}
-                {browser === "chrome" ? "øverst til højre" : "nederst eller øverst til højre"}
-              </ByHand>
-              <ByHand number={2}>
-                Vælg <Chip>Åbn i {browser === "chrome" ? "Chrome" : "Safari"}</Chip> eller{" "}
-                <Chip>Åbn i ekstern browser</Chip>
-              </ByHand>
-            </>
-          ) : (
-            <>
-              <ByHand number={1}>Kopiér linket herunder</ByHand>
-              <ByHand number={2}>
-                Åbn <Chip>Safari</Chip> og sæt det ind i adressefeltet
-              </ByHand>
-            </>
-          )}
+          <ByHand number={1}>
+            Tryk på <Chip icon={<DotsIcon vertical={browser === "chrome"} className="h-4 w-4" />}>Menu</Chip>{" "}
+            {browser === "chrome" ? "øverst til højre" : "nederst eller øverst til højre"}
+          </ByHand>
+          <ByHand number={2}>
+            Vælg <Chip>Åbn i {browser === "chrome" ? "Chrome" : "Safari"}</Chip> eller{" "}
+            <Chip>Åbn i ekstern browser</Chip>
+          </ByHand>
         </ol>
         <CopyLink page />
       </div>
@@ -867,8 +852,8 @@ function MoveFirst({ browser, inApp, app }: { browser: RightBrowser; inApp: bool
  * Swingkings cannot be used here, a notice above the form where it merely should not.
  */
 export function RightBrowserFirst({ serverUa, children }: { serverUa: string; children: React.ReactNode }) {
-  const { must, may, inApp, app } = useMove(serverUa);
-  if (must) return <MoveFirst browser={must} inApp={inApp} app={app} />;
+  const { must, may, app } = useMove(serverUa);
+  if (must) return <MoveFirst browser={must} app={app} />;
   return (
     <>
       {may && <WrongBrowserNotice browser={may} />}
@@ -888,7 +873,7 @@ function InstallOrMove({ serverGuide, onInstalled }: { serverGuide?: Guide; onIn
   return (
     <div className="space-y-3">
       <OpenInRightBrowser browser={browser} path="/hent-appen" />
-      {install.guide !== "in-app" && install.guide !== "ios-chrome" && (
+      {install.guide !== "in-app" && (
         <InstallButton serverGuide={serverGuide} variant="secondary" size="normal" className="w-full py-3" onInstalled={onInstalled} />
       )}
     </div>

@@ -126,23 +126,20 @@ test.describe("in a phone's browser", () => {
 test.describe("in Chrome on an iPhone", () => {
   test.use({ installedApp: false, userAgent: IPHONE_CHROME });
 
-  test("the gate sends them to Safari, and only there", async ({ page, loginAs }) => {
+  test("the gate installs from here, sending them nowhere", async ({ page, loginAs }) => {
     const { anna } = await squad();
     await loginAs(anna);
     await page.goto("/oversigt");
-    const open = page.getByRole("link", { name: "Åbn i Safari" });
-    await expect(open).toHaveAttribute("href", /^x-safari-http:\/\/[^/]+\/hent-appen$/);
-    await expect(page.getByRole("button", { name: "Kopiér link" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Hent appen" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Åbn i Safari" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Hent appen" }).click();
+    await expect(page.getByRole("dialog", { name: "Hent appen på din iPhone" })).toContainText("her i Chrome");
   });
 
-  test("the login page has no form, only the way to Safari", async ({ page }) => {
+  test("the login page is the form, with no word about Safari", async ({ page }) => {
     await page.goto("/login");
-    const move = page.getByRole("region", { name: "Åbn i Safari" });
-    await expect(move).toContainText("På iPhone hentes Swingkings fra Safari");
-    await expect(move.getByRole("link", { name: "Åbn i Safari" })).toHaveAttribute("href", /^x-safari-http:\/\/[^/]+\/login$/);
-    await expect(move.getByText("Åbn Safari og sæt det ind i adressefeltet")).toBeVisible();
-    await expect(page.getByLabel("E-mail")).toHaveCount(0);
+    await expect(page.getByLabel("E-mail")).toBeVisible();
+    await expect(page.getByRole("note")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Åbn i Safari" })).toHaveCount(0);
   });
 });
 

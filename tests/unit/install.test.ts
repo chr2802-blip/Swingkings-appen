@@ -62,9 +62,10 @@ describe("guideFor", () => {
 });
 
 describe("rightBrowserFor", () => {
-  it("sends an iPhone to Safari from every other browser and app", () => {
+  it("sends an iPhone to Safari from other browsers and apps, but not from Chrome", () => {
     expect(rightBrowserFor(UA.iphoneSafari)).toBeNull();
-    for (const ua of [UA.iphoneChrome, UA.iphoneFirefox, UA.iphoneFacebook, UA.iphoneInstagram]) {
+    expect(rightBrowserFor(UA.iphoneChrome)).toBeNull();
+    for (const ua of [UA.iphoneFirefox, UA.iphoneFacebook, UA.iphoneInstagram]) {
       expect(rightBrowserFor(ua)).toBe("safari");
     }
     expect(rightBrowserFor(UA.ipadDesktopMode, 5)).toBeNull();
@@ -89,8 +90,8 @@ describe("mustMoveFrom", () => {
     for (const ua of [UA.androidFacebook, UA.androidMessenger, UA.androidWebView]) expect(mustMoveFrom(ua), ua).toBe("chrome");
   });
 
-  it("sends Chrome on an iPhone to Safari", () => {
-    expect(mustMoveFrom(UA.iphoneChrome)).toBe("safari");
+  it("lets Chrome on an iPhone stay: it installs as well as Safari", () => {
+    expect(mustMoveFrom(UA.iphoneChrome)).toBeNull();
   });
 
   it("lets the right browser, the other browsers that can install, and a computer stay", () => {
