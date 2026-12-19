@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guideFor, isPhone, NEEDS_APP_SCRIPT, openAppHref, openInHref, rightBrowserFor } from "@/lib/install";
+import { guideFor, inAppName, isPhone, mustMoveFrom, NEEDS_APP_SCRIPT, openAppHref, openInHref, rightBrowserFor } from "@/lib/install";
 
 const UA = {
   iphoneSafari:
@@ -19,6 +19,12 @@ const UA = {
   androidSamsung:
     "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36",
   androidFirefox: "Mozilla/5.0 (Android 14; Mobile; rv:141.0) Gecko/141.0 Firefox/141.0",
+  iphoneMessenger:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/MessengerForiOS;FBAV/480.0.0.40.109;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS]",
+  androidFacebook:
+    "Mozilla/5.0 (Linux; Android 14; SM-S921B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.63 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/520.0.0.53.109;]",
+  androidMessenger:
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.7204.63 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/480.0.0.40.109;]",
   androidWebView:
     "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.0.0 Mobile Safari/537.36",
   macChrome:
@@ -74,6 +80,35 @@ describe("rightBrowserFor", () => {
   it("sends a computer nowhere", () => {
     expect(rightBrowserFor(UA.macChrome)).toBeNull();
     expect(rightBrowserFor("")).toBeNull();
+  });
+});
+
+describe("mustMoveFrom", () => {
+  it("lets nobody stay inside Messenger, Facebook or Instagram", () => {
+    for (const ua of [UA.iphoneFacebook, UA.iphoneMessenger, UA.iphoneInstagram]) expect(mustMoveFrom(ua), ua).toBe("safari");
+    for (const ua of [UA.androidFacebook, UA.androidMessenger, UA.androidWebView]) expect(mustMoveFrom(ua), ua).toBe("chrome");
+  });
+
+  it("sends Chrome on an iPhone to Safari", () => {
+    expect(mustMoveFrom(UA.iphoneChrome)).toBe("safari");
+  });
+
+  it("lets the right browser, the other browsers that can install, and a computer stay", () => {
+    for (const ua of [UA.iphoneSafari, UA.androidChrome, UA.iphoneFirefox, UA.androidSamsung, UA.androidFirefox, UA.macChrome, ""]) {
+      expect(mustMoveFrom(ua), ua).toBeNull();
+    }
+  });
+});
+
+describe("inAppName", () => {
+  it("names the app a link was opened in", () => {
+    expect(inAppName(UA.iphoneMessenger)).toBe("Messenger");
+    expect(inAppName(UA.androidMessenger)).toBe("Messenger");
+    expect(inAppName(UA.iphoneFacebook)).toBe("Facebook");
+    expect(inAppName(UA.androidFacebook)).toBe("Facebook");
+    expect(inAppName(UA.iphoneInstagram)).toBe("Instagram");
+    expect(inAppName(UA.androidWebView)).toBeNull();
+    expect(inAppName(UA.iphoneChrome)).toBeNull();
   });
 });
 

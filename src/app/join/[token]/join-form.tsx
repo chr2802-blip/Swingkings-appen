@@ -3,13 +3,12 @@
 import { useActionState } from "react";
 import { joinWithLink, joinWithLinkAsMe } from "@/app/actions/auth";
 import { Button, Card, Field, Input } from "@/components/ui";
-import { AfterLoginField, WrongBrowserNotice } from "@/components/install-app";
+import { AfterLoginField } from "@/components/install-app";
 
 export function JoinForm({ token }: { token: string }) {
   const [state, formAction, pending] = useActionState(joinWithLink, undefined);
   return (
     <>
-      <WrongBrowserNotice />
       <Card>
         <form action={formAction} className="space-y-4">
           <AfterLoginField />

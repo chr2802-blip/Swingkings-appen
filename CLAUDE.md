@@ -271,8 +271,11 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   whole app in one. Installing is from Safari on an iPhone and Chrome on Android: in any
   other browser or app (Messenger, Chrome on iPhone, Samsung Internet) `rightBrowserFor`
   says where to go and "Åbn i Safari/Chrome" opens the page there (`openInHref`:
-  `x-safari-https://`, `intent://`), on the gate, /hent-appen, login and invitations
-  (`WrongBrowserNotice`). The e2e fixture opens every page as the installed app;
+  `x-safari-https://`, `intent://`), on the gate, /hent-appen, login and invitations.
+  Inside another app (Messenger, Facebook…) and in Chrome on an iPhone (`mustMoveFrom`)
+  login and invitations show no form at all, only the way out (`RightBrowserFirst`), which
+  tries once by itself; elsewhere a notice sits above the form. On a phone, "Fortsæt uden
+  appen" (`ContinueWithout`) is a joke: it only shows `/glem-det.jpg`. The e2e fixture opens every page as the installed app;
   `test.use({ installedApp: false })` opens it in the browser.
 - **Push and realtime are optional** and silent when unconfigured; the push from `notify`
   and `announce` run after the response via `after()`.

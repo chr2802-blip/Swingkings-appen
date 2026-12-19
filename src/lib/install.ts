@@ -69,6 +69,25 @@ export function rightBrowserFor(ua: string, maxTouchPoints = 0): RightBrowser | 
 }
 
 /**
+ * Where Swingkings cannot be used at all, so the login and invitation pages show only the
+ * way out: inside another app (Messenger, Facebook, Instagram…), which cannot install
+ * anything, and Chrome on an iPhone, since an iPhone installs from Safari. Elsewhere in
+ * the wrong browser (Samsung Internet, Firefox) a notice suggests the move but lets them on.
+ */
+export function mustMoveFrom(ua: string, maxTouchPoints = 0): RightBrowser | null {
+  const guide = guideFor(ua, maxTouchPoints);
+  return guide === "in-app" || guide === "ios-chrome" ? rightBrowserFor(ua, maxTouchPoints) : null;
+}
+
+/** The app a link was opened inside, by name, for "Du er inde i Messenger". */
+export function inAppName(ua: string): string | null {
+  if (/MessengerForiOS|Orca-Android|Messenger/i.test(ua)) return "Messenger";
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "Facebook";
+  return null;
+}
+
+/**
  * A link that opens `url` in that browser. An iPhone (iOS 17 and later) opens
  * `x-safari-https://` in Safari from any app; Android opens an `intent://` in Chrome, and
  * where Chrome is missing the fallback opens the page right here again.

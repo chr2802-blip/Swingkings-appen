@@ -3,13 +3,12 @@
 import { useActionState } from "react";
 import { login } from "@/app/actions/auth";
 import { Button, Card, Field, Input } from "@/components/ui";
-import { AfterLoginField, WrongBrowserNotice } from "@/components/install-app";
+import { AfterLoginField } from "@/components/install-app";
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, undefined);
   return (
     <>
-      <WrongBrowserNotice />
       <Card>
         <form action={formAction} className="space-y-4">
           <AfterLoginField />
