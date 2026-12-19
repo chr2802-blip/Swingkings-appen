@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guideFor, inAppName, iosSafariLook, isPhone, mustMoveFrom, NEEDS_APP_SCRIPT, openInHref, rightBrowserFor } from "@/lib/install";
+import { guideFor, inAppName, iosSafariLook, isPhone, mustMoveFrom, NEEDS_APP_SCRIPT, openInHref, rightBrowserFor, statusBarStyle } from "@/lib/install";
 
 const UA = {
   iphoneSafari:
@@ -98,6 +98,22 @@ describe("iosSafariLook", () => {
   it("takes the newest look when Safari names no version", () => {
     expect(iosSafariLook(UA.iphoneFacebook)).toBe("ios-26");
     expect(iosSafariLook("")).toBe("ios-26");
+  });
+});
+
+describe("statusBarStyle", () => {
+  it("lets the page run under a white clock on a dark frame on iOS 18 and older", () => {
+    expect(statusBarStyle(true, UA.iphoneSafari)).toBe("black-translucent");
+    expect(statusBarStyle(true, UA.iphoneSafari16)).toBe("black-translucent");
+  });
+
+  it("leaves the style out from iOS 26, whose haze over it no page can remove", () => {
+    expect(statusBarStyle(true, UA.iphoneSafari26)).toBeUndefined();
+    expect(statusBarStyle(true, "")).toBeUndefined();
+  });
+
+  it("never asks for it on a light frame", () => {
+    expect(statusBarStyle(false, UA.iphoneSafari)).toBeUndefined();
   });
 });
 

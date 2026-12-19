@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { SafeAnalytics } from "@/components/safe-analytics";
 import { getCurrentUser } from "@/lib/auth";
 import { BANDS, DEFAULT_THEME, darkBand } from "@/lib/theme";
-import { CAPTURE_INSTALL_PROMPT } from "@/lib/install";
+import { CAPTURE_INSTALL_PROMPT, statusBarStyle } from "@/lib/install";
 import "./globals.css";
 
 /**
@@ -32,14 +33,24 @@ async function currentTheme() {
   return (await getCurrentUser())?.teamTheme ?? DEFAULT_THEME;
 }
 
-/** On a dark frame the iPhone's clock and battery go white, over our own header. */
+/**
+ * The iPhone's status bar: on iOS 18 and older the clock goes white over our own header on a
+ * dark frame; from iOS 26 iOS colours it with `themeColor` itself (`statusBarStyle`).
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const dark = darkBand(await currentTheme());
+  const style = statusBarStyle(dark, (await headers()).get("user-agent") ?? "");
   return {
     title: "Swingkings",
     description: "Bødekasse, opgaver, chat og feed for holdet.",
     manifest: "/manifest.webmanifest",
-    appleWebApp: { capable: true, title: "Swingkings", statusBarStyle: dark ? "black-translucent" : "default" },
+    // Written by hand: Next's `appleWebApp` always writes a status bar style, "default" at least,
+    // and from iOS 26 the tag must be missing altogether for iOS to take `themeColor`.
+    other: {
+      "mobile-web-app-capable": "yes",
+      "apple-mobile-web-app-title": "Swingkings",
+      ...(style && { "apple-mobile-web-app-status-bar-style": style }),
+    },
   };
 }
 

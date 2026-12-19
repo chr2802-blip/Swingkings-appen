@@ -151,6 +151,15 @@ for (const [ua, version, first, other, otherFirst] of [
       await expect(steps.first()).toContainText(otherFirst);
       await expect(guide.getByRole("button", { name: other })).toHaveCount(0);
     });
+
+    test("the app being added takes the status bar style that suits this iOS", async ({ page }) => {
+      await page.goto("/hent-appen");
+      const style = page.locator('meta[name="apple-mobile-web-app-status-bar-style"]');
+      // iOS 26 draws a haze over "black-translucent"; without the tag it takes the team's colour.
+      if (version === "26") await expect(style).toHaveCount(0);
+      else await expect(style).toHaveAttribute("content", "black-translucent");
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#2661ad");
+    });
   });
 }
 
