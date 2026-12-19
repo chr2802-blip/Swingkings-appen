@@ -1,7 +1,11 @@
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import { hashPassword } from "./auth";
 import { discardPhotos } from "./photos";
 import { fineAmount, kr } from "./money";
+import { pruneClubAdmins } from "./clubs";
+import { openTask } from "./tasks";
 
 /**
  * Someone's own account, across every team they are on: a temporary password an admin
@@ -21,6 +25,25 @@ export function generateTemporaryPassword(): string {
 }
 
 /**
+ * The name of a team this person is the only admin of while others are on it, or null:
+ * without them it would have nobody to run it. Every team they are on is asked.
+ */
+export async function soleAdminOf(userId: string): Promise<string | null> {
+  const memberships = await prisma.teamMember.findMany({
+    where: { userId, role: "ADMIN" },
+    select: { teamId: true, team: { select: { name: true } } },
+  });
+  for (const m of memberships) {
+    const [admins, members] = await Promise.all([
+      prisma.teamMember.count({ where: { teamId: m.teamId, role: "ADMIN" } }),
+      prisma.teamMember.count({ where: { teamId: m.teamId } }),
+    ]);
+    if (admins === 1 && members > 1) return m.team.name;
+  }
+  return null;
+}
+
+/**
  * Why somebody may not (yet) delete their account, or null when they may:
  * - the super admin looks after the whole installation, and there is only ever one;
  * - the last admin of a team others are on would leave it with nobody to run it;
@@ -32,18 +55,13 @@ export async function deletionBlocker(userId: string): Promise<string | null> {
     where: { id: userId },
     select: {
       role: true,
-      memberships: { select: { teamId: true, role: true, finesPaidAt: true, team: { select: { name: true } } } },
+      memberships: { select: { teamId: true, finesPaidAt: true } },
     },
   });
   if (user.role === "SUPER_ADMIN") return "Super admin kan ikke slette sin konto.";
 
-  for (const m of user.memberships.filter((m) => m.role === "ADMIN")) {
-    const [admins, members] = await Promise.all([
-      prisma.teamMember.count({ where: { teamId: m.teamId, role: "ADMIN" } }),
-      prisma.teamMember.count({ where: { teamId: m.teamId } }),
-    ]);
-    if (admins === 1 && members > 1) return `Du er den eneste admin på ${m.team.name}. Gør en anden til admin først.`;
-  }
+  const sole = await soleAdminOf(userId);
+  if (sole) return `Du er den eneste admin på ${sole}. Gør en anden til admin først.`;
 
   const fines = await prisma.fine.findMany({
     where: { playerId: userId },
@@ -87,4 +105,69 @@ export async function deleteAccount(userId: string) {
   await prisma.user.delete({ where: { id: userId } });
   // Only pictures nothing else points at go: one a teammate reused is left alone.
   for (const [teamId, ids] of photosByTeam) await discardPhotos(teamId, ids);
+}
+
+/** The name a deleted player stands under: "Slettet spiller 3". */
+export function deletedPlayerName(number: number): string {
+  return `Slettet spiller ${number}`;
+}
+
+/**
+ * Deletes a player the way an admin does (`deletePlayer`): unlike `deleteAccount`, nothing
+ * they did goes. The row stays, renamed "Slettet spiller <n>", so their fines (still owed,
+ * until the new season), challenges, posts, comments, messages, votes and finished jobs stand
+ * under that name. What only made sense with a person behind it goes: every membership,
+ * club admin role, login (address, password, sessions), picture, push subscription and
+ * notification, their place on jobs still open, their open handovers and their sign-ups for
+ * activities still to come. Each deleted player gets the next number on the installation.
+ */
+export async function anonymizePlayer(userId: string) {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { photo: { select: { id: true, teamId: true } }, memberships: { select: { team: { select: { clubId: true } } } } },
+  });
+  // Nobody knows this password, and the address can never be signed up with.
+  const passwordHash = await hashPassword(randomBytes(32).toString("hex"));
+  const now = new Date();
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        const last = await tx.user.aggregate({ _max: { deletedNumber: true } });
+        const number = (last._max.deletedNumber ?? 0) + 1;
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            name: deletedPlayerName(number),
+            email: `slettet-spiller-${number}@slettet.invalid`,
+            deletedNumber: number,
+            passwordHash,
+            mustChangePassword: false,
+            tokenVersion: { increment: 1 },
+            activeTeamId: null,
+            photoId: null,
+          },
+        });
+        await tx.teamMember.deleteMany({ where: { userId } });
+        await tx.clubAdmin.deleteMany({ where: { userId } });
+        await tx.pushSubscription.deleteMany({ where: { userId } });
+        await tx.pushPause.deleteMany({ where: { userId } });
+        await tx.notification.deleteMany({ where: { userId } });
+        await tx.taskAssignee.deleteMany({ where: { userId, task: openTask() } });
+        await tx.taskHandover.updateMany({
+          where: { status: "PENDING", OR: [{ fromId: userId }, { toId: userId }] },
+          data: { status: "WITHDRAWN", answeredAt: now },
+        });
+        await tx.activitySignup.deleteMany({ where: { userId, match: { startsAt: { gt: now } } } });
+      });
+      break;
+    } catch (error) {
+      // Two deleted at once took the same number: the second takes the next.
+      const taken = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+      if (!taken || attempt >= 3) throw error;
+    }
+  }
+
+  if (user.photo) await discardPhotos(user.photo.teamId, [user.photo.id]);
+  for (const clubId of new Set(user.memberships.map((m) => m.team.clubId))) if (clubId) await pruneClubAdmins(clubId);
 }

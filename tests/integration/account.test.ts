@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, verifyPassword } from "@/lib/auth";
-import { TEMPORARY_PASSWORD_LENGTH, deletionBlocker, generateTemporaryPassword } from "@/lib/account";
-import { resetMemberPassword } from "@/app/actions/teams";
+import { TEMPORARY_PASSWORD_LENGTH, deletedPlayerName, deletionBlocker, generateTemporaryPassword } from "@/lib/account";
+import { deletePlayer, resetMemberPassword } from "@/app/actions/teams";
 import { deleteMyAccount, setNewPassword, changePassword } from "@/app/actions/profile";
 import { login } from "@/app/actions/auth";
 import { TEST_PASSWORD, formData, joinTeam, makeMember, makePhoto, makeSquad, makeTeam, makeUser, signIn } from "../helpers/factories";
@@ -255,5 +255,120 @@ describe("deleteMyAccount", () => {
 
   it("needs a session", async () => {
     await expectRedirectToLogin(() => deleteMyAccount(undefined, formData({ password: TEST_PASSWORD })));
+  });
+});
+
+describe("deletePlayer", () => {
+  it("keeps everything they did under \"Slettet spiller 1\", and ends their login and place on the team", async () => {
+    const { team, admin, anna, bo } = await makeSquad();
+    const photo = await makePhoto(team.id);
+    await prisma.user.update({ where: { id: anna.id }, data: { photoId: photo.id, activeTeamId: team.id } });
+    await fine(team.id, anna.id, admin.id, 3);
+    const given = await fine(team.id, bo.id, anna.id);
+    const post = await prisma.post.create({ data: { teamId: team.id, authorId: anna.id, body: "Godt spillet" } });
+    const message = await prisma.chatMessage.create({ data: { teamId: team.id, authorId: anna.id, body: "Hej" } });
+    const day = 24 * 60 * 60 * 1000;
+    const [past, coming] = await Promise.all([
+      prisma.match.create({ data: { teamId: team.id, title: "Før", startsAt: new Date(Date.now() - 7 * day) } }),
+      prisma.match.create({ data: { teamId: team.id, title: "Snart", startsAt: new Date(Date.now() + 7 * day) } }),
+    ]);
+    await prisma.activitySignup.createMany({
+      data: [past, coming].map((m) => ({ teamId: team.id, matchId: m.id, userId: anna.id, going: true })),
+    });
+    const [openJob, doneJob] = await Promise.all([
+      prisma.task.create({ data: { teamId: team.id, matchId: coming.id, title: "Tøjvask", assignees: { create: { userId: anna.id } } } }),
+      prisma.task.create({ data: { teamId: team.id, matchId: past.id, title: "Kørsel", assignees: { create: { userId: anna.id } } } }),
+    ]);
+    const handover = await prisma.taskHandover.create({ data: { teamId: team.id, taskId: openJob.id, fromId: anna.id, toId: bo.id } });
+    await prisma.pushSubscription.create({ data: { userId: anna.id, endpoint: "https://push.example/anna", p256dh: "k", auth: "a" } });
+    await prisma.notification.create({
+      data: { teamId: team.id, userId: anna.id, category: "FINES", title: "Bøde", body: "Du fik en bøde", url: "/boder" },
+    });
+    await signIn(anna);
+    const annasCookie = cookieStore.get(SESSION_COOKIE_NAME)!;
+
+    await signIn(admin);
+    expect(await deletePlayer(undefined, formData({ userId: anna.id }))).toEqual({ ok: true });
+
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: anna.id } });
+    expect(row).toMatchObject({ name: "Slettet spiller 1", deletedNumber: 1, photoId: null, activeTeamId: null });
+    expect(row.email).not.toBe(anna.email);
+    expect(await verifyPassword(TEST_PASSWORD, row.passwordHash)).toBe(false);
+    expect(await login(undefined, formData({ email: anna.email, password: TEST_PASSWORD }))).toEqual({
+      error: "Forkert e-mail eller adgangskode.",
+    });
+    cookieStore.set(SESSION_COOKIE_NAME, annasCookie);
+    expect(await getCurrentUser()).toBeNull();
+
+    // What they did stands, under the new name.
+    expect(await prisma.teamMember.count({ where: { userId: anna.id } })).toBe(0);
+    expect(await prisma.fine.count({ where: { playerId: anna.id } })).toBe(1);
+    expect((await prisma.fine.findUniqueOrThrow({ where: { id: given.id } })).issuedById).toBe(anna.id);
+    expect(await prisma.post.count({ where: { id: post.id } })).toBe(1);
+    expect(await prisma.chatMessage.count({ where: { id: message.id } })).toBe(1);
+    expect(await prisma.activitySignup.findMany({ where: { userId: anna.id }, select: { matchId: true } })).toEqual([{ matchId: past.id }]);
+    expect(await prisma.taskAssignee.findMany({ where: { userId: anna.id }, select: { taskId: true } })).toEqual([{ taskId: doneJob.id }]);
+    expect((await prisma.taskHandover.findUniqueOrThrow({ where: { id: handover.id } })).status).toBe("WITHDRAWN");
+
+    // What only made sense with a person behind it goes.
+    expect(await prisma.photo.count({ where: { id: photo.id } })).toBe(0);
+    expect(await prisma.pushSubscription.count({ where: { userId: anna.id } })).toBe(0);
+    expect(await prisma.notification.count({ where: { userId: anna.id } })).toBe(0);
+  });
+
+  it("numbers each deleted player, so two are told apart", async () => {
+    const { admin, anna, bo } = await makeSquad();
+    await signIn(admin);
+    await deletePlayer(undefined, formData({ userId: anna.id }));
+    await deletePlayer(undefined, formData({ userId: bo.id }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: bo.id } })).name).toBe(deletedPlayerName(2));
+  });
+
+  it("is for admins only", async () => {
+    const { treasurer, anna, bo } = await makeSquad();
+    for (const who of [treasurer, anna]) {
+      await signIn(who);
+      await expectDenied(() => deletePlayer(undefined, formData({ userId: bo.id })));
+    }
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: bo.id } })).deletedNumber).toBeNull();
+  });
+
+  it("does not reach another team's player, oneself or the super admin", async () => {
+    const { team, admin } = await makeSquad();
+    const other = await makeSquad("Andre");
+    await signIn(admin);
+    expect(await deletePlayer(undefined, formData({ userId: other.anna.id }))).toEqual({
+      ok: false,
+      error: "Spilleren er ikke på holdet længere.",
+    });
+    expect(await deletePlayer(undefined, formData({ userId: admin.id }))).toEqual({
+      ok: false,
+      error: "Din egen konto sletter du under Profil.",
+    });
+    const boss = await makeUser({ name: "Boss", role: "SUPER_ADMIN" });
+    await joinTeam(boss.id, team.id);
+    expect(await deletePlayer(undefined, formData({ userId: boss.id }))).toEqual({ ok: false, error: "Super admin kan ikke slettes." });
+    expect(await prisma.user.count({ where: { deletedNumber: { not: null } } })).toBe(0);
+  });
+
+  it("refuses a player on a team the admin does not run, and a team's last admin", async () => {
+    const { admin, anna } = await makeSquad();
+    const other = await makeTeam("Andre");
+    await joinTeam(anna.id, other.id, "ADMIN");
+    await makeMember(other.id, "Carl");
+    await signIn(admin);
+    expect(await deletePlayer(undefined, formData({ userId: anna.id }))).toEqual({
+      ok: false,
+      error: "Anna er også på et hold, du ikke er admin på. Bed super admin om at slette spilleren.",
+    });
+
+    // The super admin runs every team, but Anna is the only admin of Andre, where Carl plays too.
+    const superBoss = await makeUser({ name: "Boss", role: "SUPER_ADMIN" });
+    await prisma.user.update({ where: { id: superBoss.id }, data: { activeTeamId: other.id } });
+    await signIn(superBoss);
+    expect(await deletePlayer(undefined, formData({ userId: anna.id }))).toEqual({
+      ok: false,
+      error: "Anna er den eneste admin på Andre. Gør en anden til admin først.",
+    });
   });
 });

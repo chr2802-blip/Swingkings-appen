@@ -8,7 +8,7 @@ import { teamDb } from "@/lib/team-db";
 import { pruneClubAdmins } from "@/lib/clubs";
 import { hashPassword, requireSuperAdmin, requireTeamUser, requireUser } from "@/lib/auth";
 import { assertTeamAdmin, canAccessTeam, canAdministerTeam } from "@/lib/access";
-import { generateTemporaryPassword } from "@/lib/account";
+import { anonymizePlayer, generateTemporaryPassword, soleAdminOf } from "@/lib/account";
 import { takeAttempt } from "@/lib/rate-limit";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { field, readForm, requiredText, shirtNumber, wholeNumber } from "@/lib/form";
@@ -239,6 +239,38 @@ export async function removeMember(_prev: ActionResult, formData: FormData): Pro
   // A club admin is always a player on one of the club's teams: off the last, the role goes.
   await pruneClubAdmins((await prisma.team.findUnique({ where: { id: user.teamId }, select: { clubId: true } }))?.clubId);
   revalidatePath("/hold", "layout");
+  return ok();
+}
+
+/**
+ * Deletes a player for good (`anonymizePlayer`): they are off every team and can never log
+ * in again, while what they did stands under "Slettet spiller <n>" — fines they owe too, until
+ * the new season. As with a password reset, an account is not one team's, so the admin must
+ * be an admin on every team the player is on. Nobody deletes the super admin, themselves
+ * (Profil) or a team's last admin while others are on it.
+ */
+export async function deletePlayer(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const user = await requireTeamUser();
+  assertTeamAdmin(user, user.teamId);
+  const userId = field(formData, "userId");
+  if (userId === user.id) return fail("Din egen konto sletter du under Profil.");
+  const member = await teamDb(user.teamId).teamMember.findFirst({ where: { userId } });
+  if (!member) return fail("Spilleren er ikke på holdet længere.");
+
+  // Every team they are on is asked, which crosses teams on purpose.
+  const target = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { name: true, role: true, memberships: { select: { teamId: true } } },
+  });
+  if (target.role === "SUPER_ADMIN") return fail("Super admin kan ikke slettes.");
+  if (!target.memberships.every((m) => canAdministerTeam(user, m.teamId))) {
+    return fail(`${target.name} er også på et hold, du ikke er admin på. Bed super admin om at slette spilleren.`);
+  }
+  const sole = await soleAdminOf(userId);
+  if (sole) return fail(`${target.name} er den eneste admin på ${sole}. Gør en anden til admin først.`);
+
+  await anonymizePlayer(userId);
+  revalidatePath("/", "layout");
   return ok();
 }
 

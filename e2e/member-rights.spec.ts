@@ -5,7 +5,7 @@ test("a coach ticks roles as a stack: Bøder, then Admin, and back down", async 
   const { team, admin, anna } = await squad();
   const role = async () => (await db.teamMember.findFirstOrThrow({ where: { teamId: team.id, userId: anna.id } })).role;
   await loginAs(admin);
-  await page.goto("/hold/rettigheder");
+  await page.goto("/hold/spillere");
   const fines = page.getByRole("checkbox", { name: "Bøder for Anna" });
   const adminTick = page.getByRole("checkbox", { name: "Admin for Anna" });
   await expect(fines).toHaveAttribute("aria-checked", "false");
@@ -30,7 +30,7 @@ test("a coach ticks roles as a stack: Bøder, then Admin, and back down", async 
 test("the last admin cannot untick themselves, and is told why", async ({ page, loginAs }) => {
   const { team, admin } = await squad();
   await loginAs(admin);
-  await page.goto("/hold/rettigheder");
+  await page.goto("/hold/spillere");
   const own = page.getByRole("checkbox", { name: `Admin for ${admin.name}` });
   await own.click();
   await expect(page.getByRole("alert").filter({ hasText: "Holdet skal have mindst én admin." })).toBeVisible();
@@ -59,7 +59,7 @@ test("the table is a tab of the team settings, beside Holdet", async ({ page, lo
   await loginAs(admin);
   await page.goto("/hold");
   await expect(page.getByRole("heading", { name: "Holdindstillinger" })).toBeVisible();
-  await page.getByRole("tab", { name: "Rettigheder" }).click();
-  await expect(page).toHaveURL(/\/hold\/rettigheder$/);
-  await expect(page.getByRole("tabpanel", { name: "Rettigheder" }).getByRole("checkbox", { name: "Admin for Anna" })).toBeVisible();
+  await page.getByRole("tab", { name: "Spillere" }).click();
+  await expect(page).toHaveURL(/\/hold\/spillere$/);
+  await expect(page.getByRole("tabpanel", { name: "Spillere" }).getByRole("checkbox", { name: "Admin for Anna" })).toBeVisible();
 });

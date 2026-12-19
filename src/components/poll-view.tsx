@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { ActionResult } from "@/lib/action-result";
 import { Avatar } from "@/components/photo";
 import { Modal, ModalBody } from "@/components/modal";
@@ -8,6 +8,7 @@ import { PlayerLink } from "@/components/player-link";
 import { Badge, Button } from "@/components/ui";
 import { useChangingVote } from "@/components/post-menu";
 import { vote } from "@/app/actions/social";
+import { answerParts, answersInTwoColumns } from "@/lib/polls";
 
 /** Results show this many answers until "Vis alle" is pressed. */
 const RESULTS_SHOWN = 5;
@@ -48,8 +49,9 @@ export type PollViewData = {
 };
 
 /**
- * A poll on a post. Before voting: the answers to pick, in two columns once there are
- * more than four, so nothing scrolls. With one answer allowed each answer is a button and
+ * A poll on a post. Before voting: the answers to pick, in two columns when there are more
+ * than four and all are short (`answersInTwoColumns`), else one to a line. An answer written
+ * "Titel - forklaring" shows its title with the explanation under it (`AnswerText`). With one answer allowed each answer is a button and
  * pressing it is the vote; with several, they are ticked and sent with "Stem". After
  * voting — or once it is closed — the results, most votes first, their bars growing in.
  * Pressing "x har stemt" — on the right of "Vis alle", or in its place when there is none —
@@ -91,7 +93,7 @@ export function PollView({ poll }: { poll: PollViewData }) {
   const revealed = (poll.hasVoted || !poll.open) && !poll.resultsHidden;
   const canSeeVoters = !poll.anonymous && poll.voters.length > 0;
   const voted = poll.ballots === 1 ? "1 har stemt" : `${poll.ballots} har stemt`;
-  const twoColumns = poll.options.length > 4;
+  const twoColumns = answersInTwoColumns(poll.options.map((option) => option.text));
   const answer = `press-card flex h-full w-full cursor-pointer items-center rounded-xl border border-slate-200 bg-white text-left text-sm ${
     twoColumns ? "gap-2 px-2.5 py-2" : "gap-2.5 px-3 py-2.5"
   }`;
@@ -122,11 +124,13 @@ export function PollView({ poll }: { poll: PollViewData }) {
                 />
                 <div className="relative flex items-center gap-2 px-3 py-2 text-sm">
                   {option.isPlayer && <Avatar name={option.text} photoId={option.playerPhotoId} size="xs" />}
-                  <span className={`min-w-0 flex-1 truncate ${option.leading ? "font-semibold" : ""}`}>
-                    {option.leading && !poll.open && "🏆 "}
-                    {option.text}
-                    {poll.myChoices.includes(option.id) && <span className="ml-1 text-xs text-slate-500">(din stemme)</span>}
-                  </span>
+                  <AnswerText
+                    text={option.text}
+                    truncate
+                    className={`min-w-0 flex-1 ${option.leading ? "font-semibold" : ""}`}
+                    before={option.leading && !poll.open ? "🏆 " : null}
+                    after={poll.myChoices.includes(option.id) && <span className="ml-1 text-xs font-normal text-slate-500">(din stemme)</span>}
+                  />
                   <span className="shrink-0 text-slate-600">
                     {option.votes} · {Math.round(option.share * 100)}%
                   </span>
@@ -141,10 +145,12 @@ export function PollView({ poll }: { poll: PollViewData }) {
             {poll.options.map((option) => (
               <li key={option.id} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
                 {option.isPlayer && <Avatar name={option.text} photoId={option.playerPhotoId} size="xs" />}
-                <span className="min-w-0 flex-1 truncate">
-                  {option.text}
-                  {poll.myChoices.includes(option.id) && <span className="ml-1 text-xs text-slate-500">(din stemme)</span>}
-                </span>
+                <AnswerText
+                  text={option.text}
+                  truncate
+                  className="min-w-0 flex-1"
+                  after={poll.myChoices.includes(option.id) && <span className="ml-1 text-xs text-slate-500">(din stemme)</span>}
+                />
               </li>
             ))}
           </ul>
@@ -162,7 +168,7 @@ export function PollView({ poll }: { poll: PollViewData }) {
               const inner = (
                 <>
                   {option.isPlayer && <Avatar name={option.text} photoId={option.playerPhotoId} size="xs" />}
-                  <span className="min-w-0 flex-1 leading-tight break-words">{option.text}</span>
+                  <AnswerText text={option.text} className="min-w-0 flex-1 break-words" />
                 </>
               );
               const mine = pressed ? pressed === option.id : poll.myChoices.includes(option.id);
@@ -314,5 +320,48 @@ function Votes({ poll }: { poll: PollViewData }) {
           ))}
       </ul>
     </ModalBody>
+  );
+}
+
+/**
+ * An answer's words: "Titel - forklaring" as the title in bold with the explanation under it
+ * in small grey (`answerParts`); any other answer as it is. In the results each line is cut
+ * to one line (`truncate`), so the counts stay beside it.
+ */
+function AnswerText({
+  text,
+  className = "",
+  truncate = false,
+  before,
+  after,
+}: {
+  text: string;
+  className?: string;
+  truncate?: boolean;
+  before?: ReactNode;
+  after?: ReactNode;
+}) {
+  const { title, detail } = answerParts(text);
+  const line = truncate ? "block truncate" : "block";
+  if (!detail) {
+    return (
+      <span className={`${className} ${truncate ? "truncate" : ""} leading-tight`}>
+        {before}
+        {title}
+        {after}
+      </span>
+    );
+  }
+  return (
+    <span className={`${className} leading-tight`}>
+      <span className={`${line} font-semibold`}>
+        {before}
+        {title}
+        {after}
+      </span>
+      {/* Read aloud as one answer, not two words run together. */}
+      <span className="sr-only"> – </span>
+      <span className={`${line} mt-0.5 text-xs font-normal text-slate-500`}>{detail}</span>
+    </span>
   );
 }

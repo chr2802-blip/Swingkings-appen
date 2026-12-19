@@ -207,8 +207,8 @@ export async function TeamSettingsScreen({ user }: { user: TeamUser }) {
             ),
           },
           {
-            href: "/hold/rettigheder",
-            title: "Rettigheder",
+            href: "/hold/spillere",
+            title: "Spillere",
             children: <MemberTable roster={roster} userId={user.id} kampklarNames={kampklarNames} />,
           },
           {
@@ -219,7 +219,7 @@ export async function TeamSettingsScreen({ user }: { user: TeamUser }) {
                 <p className="text-sm text-slate-500">
                   Lav et link og send det i holdets gruppechat, på SMS eller Messenger. Den der åbner det, opretter sig
                   selv — eller logger ind, hvis de allerede har en konto — og kommer med som spiller. Roller giver du
-                  under Rettigheder. Linket virker for det antal personer, du vælger, og kun indtil det udløber.
+                  under Spillere. Linket virker for det antal personer, du vælger, og kun indtil det udløber.
                 </p>
                 <InviteLinkForm teamName={team.name} />
                 {links.length > 0 && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkVote, cleanOptions, isOpen, resultsHidden, tally } from "@/lib/polls";
+import { SHORT_ANSWER, answerParts, answersInTwoColumns, checkVote, cleanOptions, isOpen, resultsHidden, tally } from "@/lib/polls";
 import { pollView } from "@/lib/feed";
 
 const now = new Date("2026-11-05T12:00:00Z");
@@ -99,5 +99,38 @@ describe("pollView", () => {
     const view = pollView(row(false), "anna", { id: "erik", canAdminister: false }, now);
     expect(view.options.every((o) => o.votes === 0 && o.voters.length === 0)).toBe(true);
     expect(view.ballots).toBe(2);
+  });
+});
+
+describe("answerParts", () => {
+  it("takes the title from before the first dash and capitalises the explanation", () => {
+    expect(answerParts("Kridtbanden - hjælp et par gange med at kridte op")).toEqual({
+      title: "Kridtbanden",
+      detail: "Hjælp et par gange med at kridte op",
+    });
+    expect(answerParts("Grillmester – sørg for grill - og pølser")).toEqual({ title: "Grillmester", detail: "Sørg for grill - og pølser" });
+    expect(answerParts("Festudvalg — øl")).toEqual({ title: "Festudvalg", detail: "Øl" });
+  });
+
+  it("leaves an answer with no spaced dash whole", () => {
+    expect(answerParts("Ja")).toEqual({ title: "Ja", detail: null });
+    expect(answerParts("Hans-Christian")).toEqual({ title: "Hans-Christian", detail: null });
+    expect(answerParts("U-17 holdet")).toEqual({ title: "U-17 holdet", detail: null });
+    expect(answerParts("- kun forklaring")).toEqual({ title: "- kun forklaring", detail: null });
+    expect(answerParts("Kun titel -")).toEqual({ title: "Kun titel -", detail: null });
+  });
+});
+
+describe("answersInTwoColumns", () => {
+  const days = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag"];
+
+  it("puts more than four short answers side by side", () => {
+    expect(answersInTwoColumns(days)).toBe(true);
+    expect(answersInTwoColumns(days.slice(0, 4))).toBe(false);
+  });
+
+  it("gives a long answer, or one with an explanation, the whole width", () => {
+    expect(answersInTwoColumns([...days, "x".repeat(SHORT_ANSWER + 1)])).toBe(false);
+    expect(answersInTwoColumns([...days, "Grill - pølser"])).toBe(false);
   });
 });

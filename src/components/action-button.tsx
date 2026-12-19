@@ -21,6 +21,7 @@ export function ActionButton({
   className = "",
   confirm,
   confirmLabel,
+  explain,
   onDone,
   showMade = false,
 }: {
@@ -32,6 +33,8 @@ export function ActionButton({
   /** The question asked before going ahead, e.g. "Slet bøden?". */
   confirm?: string;
   confirmLabel?: string;
+  /** What the confirmation drawer says before "Det kan ikke fortrydes." */
+  explain?: string;
   /** After the action has worked: where to show what it made. */
   onDone?: (result: ActionResult) => void;
   /**
@@ -92,7 +95,7 @@ export function ActionButton({
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           {hidden}
           <ModalBody>
-            <p className="text-sm text-slate-600">Det kan ikke fortrydes.</p>
+            <p className="text-sm text-slate-600">{explain ? `${explain} ` : ""}Det kan ikke fortrydes.</p>
           </ModalBody>
           <ModalFooter>
             {state?.ok === false && (
