@@ -59,6 +59,17 @@ export function iosSafariLook(ua: string): IosSafariLook {
   return version && Number(version[1]) < 26 ? "ios-18" : "ios-26";
 }
 
+/**
+ * The iPhone's status bar style for the installed app, read when it is added to the Home
+ * Screen. On a dark frame iOS 18 and older want "black-translucent": the page runs under the
+ * clock, over our own header, and the clock goes white. From iOS 26 that style gets a haze
+ * drawn over it that no page can take away, so the tag is left out (undefined) and iOS paints
+ * the status bar in the app's own colour (`themeColor`). A light frame never needs it.
+ */
+export function statusBarStyle(darkFrame: boolean, ua: string): "black-translucent" | undefined {
+  return darkFrame && iosSafariLook(ua) === "ios-18" ? "black-translucent" : undefined;
+}
+
 export function isPhone(guide: Guide) {
   return guide !== "desktop";
 }
