@@ -1,12 +1,15 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import { RightBrowserFirst } from "@/components/install-app";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ slettet?: string }> }) {
   if (await getCurrentUser()) redirect("/oversigt");
   const deleted = (await searchParams).slettet === "1";
+  const ua = (await headers()).get("user-agent") ?? "";
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-10">
       <div className="mb-8 text-center">
@@ -19,7 +22,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           Din konto er slettet.
         </p>
       )}
-      <LoginForm />
+      <RightBrowserFirst serverUa={ua}>
+        <LoginForm />
+      </RightBrowserFirst>
       <p className="mt-6 text-center text-sm text-slate-500">
         Ny på holdet? Bed træneren om et invitationslink — det er der, du opretter dig.
       </p>

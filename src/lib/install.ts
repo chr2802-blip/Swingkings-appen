@@ -60,12 +60,31 @@ export type RightBrowser = "safari" | "chrome";
 
 /**
  * Which browser to send this phone to, or null when it is already in it (or is no phone).
- * Facebook, Messenger, Chrome on an iPhone, Samsung Internet… all go to the phone's own.
+ * Facebook, Messenger, Samsung Internet… all go to the phone's own. Chrome on an iPhone
+ * installs as well as Safari does, so it may stay.
  */
 export function rightBrowserFor(ua: string, maxTouchPoints = 0): RightBrowser | null {
   const guide = guideFor(ua, maxTouchPoints);
-  if (guide === "desktop" || guide === "ios-safari" || guide === "android-chrome") return null;
+  if (guide === "desktop" || guide === "ios-safari" || guide === "ios-chrome" || guide === "android-chrome") return null;
   return isIos(ua, maxTouchPoints) ? "safari" : "chrome";
+}
+
+/**
+ * Where Swingkings cannot be used at all, so the login and invitation pages show only the
+ * way out: inside another app (Messenger, Facebook, Instagram…), which cannot install
+ * anything. Elsewhere in the wrong browser (Samsung Internet, Firefox) a notice suggests
+ * the move but lets them on.
+ */
+export function mustMoveFrom(ua: string, maxTouchPoints = 0): RightBrowser | null {
+  return guideFor(ua, maxTouchPoints) === "in-app" ? rightBrowserFor(ua, maxTouchPoints) : null;
+}
+
+/** The app a link was opened inside, by name, for "Du er inde i Messenger". */
+export function inAppName(ua: string): string | null {
+  if (/MessengerForiOS|Orca-Android|Messenger/i.test(ua)) return "Messenger";
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "Facebook";
+  return null;
 }
 
 /**

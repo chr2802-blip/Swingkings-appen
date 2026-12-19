@@ -7,7 +7,17 @@ import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalFooter } from "@/components/modal";
 import { Button, buttonClass } from "@/components/ui";
 import { LogoutButton } from "@/components/logout-button";
-import { isIosGuide, isPhone, openAppHref, openInHref, rightBrowserFor, type Guide, type RightBrowser } from "@/lib/install";
+import {
+  inAppName,
+  isIosGuide,
+  isPhone,
+  mustMoveFrom,
+  openAppHref,
+  openInHref,
+  rightBrowserFor,
+  type Guide,
+  type RightBrowser,
+} from "@/lib/install";
 import { useAppOnPhone, useInstall, waitForPrompt } from "@/lib/install-client";
 
 /**
@@ -16,7 +26,7 @@ import { useAppOnPhone, useInstall, waitForPrompt } from "@/lib/install-client";
  * invitations and `/hent-appen` work in a browser). One button everywhere ("Hent appen"):
  * on Android it opens Chrome's own install prompt, on an iPhone — which has none — it opens
  * a drawer that walks through the share sheet step by step. In the wrong browser
- * (Messenger, Chrome on an iPhone, Samsung Internet…) `OpenInRightBrowser` comes first:
+ * (Messenger, Facebook, Samsung Internet…) `OpenInRightBrowser` comes first:
  * one press to Safari or Chrome. On a computer the app works in the browser, with a card
  * on the overview and a section on the profile.
  */
@@ -330,12 +340,13 @@ const GUIDES: Record<Guide, { title: string; intro?: string; steps: Step[] }> = 
   },
 };
 
-function CopyLink() {
+/** The address to copy by hand: the site's own, or (`page`) this very page, an invitation's token and all. */
+function CopyLink({ page = false }: { page?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [url, setUrl] = useState("");
   useEffect(() => {
-    setUrl(window.location.origin);
-  }, []);
+    setUrl(page ? window.location.href : window.location.origin);
+  }, [page]);
   return (
     <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5 pl-3">
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700">{url.replace(/^https?:\/\//, "")}</span>
@@ -553,6 +564,44 @@ function Installed() {
   );
 }
 
+// ——— "Fortsæt uden" ——————————————————————————————————————————————————————
+
+/**
+ * A way past that is no way past: on a phone the app is only used installed, so
+ * "Fortsæt uden appen" only shows who says no.
+ */
+function ContinueWithout() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="press-button mx-auto block w-fit rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-900"
+      >
+        Fortsæt uden appen →
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Glem det!" size="drawer">
+        <ModalBody className="space-y-4 text-center">
+          <Image
+            src="/glem-det.jpg"
+            alt=""
+            width={600}
+            height={1336}
+            className="animate-pop mx-auto h-[50vh] w-auto max-w-full rounded-2xl object-cover shadow-md"
+          />
+          <p className="font-display text-2xl leading-tight">Glem det! Få den nu bare downloaded.</p>
+        </ModalBody>
+        <ModalFooter>
+          <Button className="w-full py-3" onClick={() => setOpen(false)}>
+            Okay, okay… jeg henter den
+          </Button>
+        </ModalFooter>
+      </Modal>
+    </>
+  );
+}
+
 // ——— After login —————————————————————————————————————————————————————————
 
 /** Whether to make the offer at all on this browser right now. */
@@ -601,7 +650,8 @@ export function InstallWelcome({ firstName, serverGuide }: { firstName: string; 
           </>
         )}
       </div>
-      {/* On a phone the app is only used from the home screen: there is no way past. */}
+      {/* On a phone the app is only used from the home screen: the way past is a joke. */}
+      {install.ready && isPhone(install.guide) && !done && <ContinueWithout />}
       {install.ready && !isPhone(install.guide) && (
         <Link
           href="/oversigt"
@@ -685,29 +735,31 @@ function useRightBrowser() {
  * "Åbn i Safari" / "Åbn i Chrome": a page of ours in the phone's own browser, with one
  * press. `path` is where to land there; by default the page we are on.
  */
-function OpenInRightBrowser({ browser, path }: { browser: RightBrowser; path?: string }) {
+function OpenInRightBrowser({ browser, path, plain = false }: { browser: RightBrowser; path?: string; plain?: boolean }) {
   const [href, setHref] = useState<string | undefined>(undefined);
   useEffect(() => {
     setHref(openInHref(new URL(path ?? window.location.href, window.location.href).href, browser));
   }, [browser, path]);
   const name = BROWSER_NAME[browser];
+  const button = (
+    <a href={href} className={buttonClass("primary", "w-full rounded-2xl py-3.5 text-base font-semibold shadow-md")}>
+      Åbn i {name}
+    </a>
+  );
+  if (plain) return button;
   return (
     <div className="space-y-3">
-      <a href={href} className={buttonClass("primary", "w-full rounded-2xl py-3.5 text-base font-semibold shadow-md")}>
-        Åbn i {name}
-      </a>
+      {button}
       <p className="text-center text-xs text-slate-500">
         Swingkings hentes fra {name}. Sker der ikke noget, så kopiér linket og sæt det ind i {name}:
       </p>
-      <CopyLink />
+      <CopyLink page={!path} />
     </div>
   );
 }
 
-/** Over the login and invitation forms when they are opened in the wrong browser. */
-export function WrongBrowserNotice() {
-  const browser = useRightBrowser();
-  if (!browser) return null;
+/** Over the login and invitation forms when they are opened in a browser that may stay. */
+function WrongBrowserNotice({ browser }: { browser: RightBrowser }) {
   return (
     <div role="note" className="animate-pop mb-4 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
       <p className="text-sm font-medium text-amber-900">
@@ -715,6 +767,98 @@ export function WrongBrowserNotice() {
       </p>
       <OpenInRightBrowser browser={browser} />
     </div>
+  );
+}
+
+type Move = { must: RightBrowser | null; may: RightBrowser | null; app: string | null };
+
+function moveFor(ua: string, maxTouchPoints = 0): Move {
+  return {
+    must: mustMoveFrom(ua, maxTouchPoints),
+    may: rightBrowserFor(ua, maxTouchPoints),
+    app: inAppName(ua),
+  };
+}
+
+/** Where to go, and why: the server's reading of the user agent first, the browser's own once it runs. */
+function useMove(serverUa: string) {
+  const [move, setMove] = useState<Move>(() => moveFor(serverUa));
+  useEffect(() => {
+    setMove(moveFor(navigator.userAgent, navigator.maxTouchPoints));
+  }, []);
+  return move;
+}
+
+/** A step for when the button does nothing: the app's own menu. */
+function ByHand({ number, children }: { number: number; children: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-3 text-sm text-slate-700">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
+        {number}
+      </span>
+      <span className="pt-0.5">{children}</span>
+    </li>
+  );
+}
+
+/**
+ * In place of the login and invitation forms where Swingkings cannot be used (`mustMoveFrom`):
+ * Messenger, Facebook, Instagram. The page tries once by itself to open in the
+ * right browser, then waits for the press; the app's own menu and the link are the way
+ * when neither works.
+ */
+function MoveFirst({ browser, app }: { browser: RightBrowser; app: string | null }) {
+  const name = BROWSER_NAME[browser];
+  useEffect(() => {
+    // Once per page in this tab: if the phone sends them back here, the button is it.
+    const key = `swingkings:moved:${window.location.pathname}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      return;
+    }
+    window.location.href = openInHref(window.location.href, browser);
+  }, [browser]);
+  return (
+    <div role="region" aria-label={`Åbn i ${name}`} className="animate-pop space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="space-y-2">
+        <p className="font-display text-xl leading-tight">Åbn siden i {name}</p>
+        <p className="text-sm text-slate-600">
+          Du er inde i {app ?? "en anden app"}, og herfra kan Swingkings ikke hentes. Det klares i {name}, så tryk her:
+        </p>
+      </div>
+      <OpenInRightBrowser browser={browser} plain />
+      <div className="space-y-3 border-t border-slate-100 pt-4">
+        <p className="text-sm font-semibold text-slate-900">Sker der ikke noget?</p>
+        <ol className="space-y-2.5">
+          <ByHand number={1}>
+            Tryk på <Chip icon={<DotsIcon vertical={browser === "chrome"} className="h-4 w-4" />}>Menu</Chip>{" "}
+            {browser === "chrome" ? "øverst til højre" : "nederst eller øverst til højre"}
+          </ByHand>
+          <ByHand number={2}>
+            Vælg <Chip>Åbn i {browser === "chrome" ? "Chrome" : "Safari"}</Chip> eller{" "}
+            <Chip>Åbn i ekstern browser</Chip>
+          </ByHand>
+        </ol>
+        <CopyLink page />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The login and invitation forms, behind the right browser: only the way out where
+ * Swingkings cannot be used here, a notice above the form where it merely should not.
+ */
+export function RightBrowserFirst({ serverUa, children }: { serverUa: string; children: React.ReactNode }) {
+  const { must, may, app } = useMove(serverUa);
+  if (must) return <MoveFirst browser={must} app={app} />;
+  return (
+    <>
+      {may && <WrongBrowserNotice browser={may} />}
+      {children}
+    </>
   );
 }
 
@@ -787,7 +931,12 @@ export function AppGate({ firstName, serverGuide }: { firstName: string; serverG
           </>
         )}
       </div>
-      <div className="mt-5 flex justify-center">
+      {!done && (
+        <div className="mt-4">
+          <ContinueWithout />
+        </div>
+      )}
+      <div className="mt-2 flex justify-center">
         <LogoutButton className="px-3 py-2 text-sm font-medium text-slate-500 hover:text-slate-900" />
       </div>
     </main>
