@@ -25,12 +25,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <RightBrowserFirst serverUa={ua}>
         <LoginForm />
       </RightBrowserFirst>
-      <p className="mt-6 text-center text-sm text-slate-500">
-        Ny på holdet? Bed træneren om et invitationslink — det er der, du opretter dig.
-      </p>
-      <p className="mt-2 text-center text-sm text-slate-500">
-        Glemt adgangskoden? Bed holdets admin om en midlertidig.
-      </p>
+      <p className="mt-6 text-center text-sm text-slate-500">Ny på holdet? Bed træneren om et invitationslink.</p>
+      <p className="mt-2 text-center text-sm text-slate-500">Glemt adgangskoden? Spørg holdets admin.</p>
       <p className="mt-6 text-center text-xs">
         <Link href="/privatliv" className="press-text tap-inline text-slate-500 underline">
           Privatliv

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guideFor, inAppName, iosSafariLook, isPhone, mustMoveFrom, NEEDS_APP_SCRIPT, openInHref, rightBrowserFor, statusBarStyle } from "@/lib/install";
+import { guideFor, inAppName, iosSafariLook, isPhone, mustMoveFrom, NEEDS_APP_SCRIPT, openInChromeHref, rightBrowserFor, statusBarStyle } from "@/lib/install";
 
 const UA = {
   iphoneSafari:
@@ -146,14 +146,9 @@ describe("inAppName", () => {
   });
 });
 
-describe("openInHref", () => {
-  it("opens the same page in Safari", () => {
-    expect(openInHref("https://swingkings.dk/join/abc?x=1", "safari")).toBe("x-safari-https://swingkings.dk/join/abc?x=1");
-    expect(openInHref("http://localhost:3000/login", "safari")).toBe("x-safari-http://localhost:3000/login");
-  });
-
+describe("openInChromeHref", () => {
   it("opens the same page in Chrome, falling back to the page itself", () => {
-    expect(openInHref("https://swingkings.dk/join/abc", "chrome")).toBe(
+    expect(openInChromeHref("https://swingkings.dk/join/abc")).toBe(
       "intent://swingkings.dk/join/abc#Intent;scheme=https;package=com.android.chrome;" +
         "S.browser_fallback_url=https%3A%2F%2Fswingkings.dk%2Fjoin%2Fabc;end",
     );

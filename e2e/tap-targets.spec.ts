@@ -25,7 +25,16 @@ async function auditSheet(page: Page, path: string, open: () => Promise<unknown>
   await open();
   const sheet = page.getByRole("dialog").last();
   await expect(sheet).toBeVisible();
-  const settled = () => sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  // An animation cut short because its element was redrawn rejects its `finished`: that one
+  // has stopped, and whatever took its place is waited for in the next round.
+  const settled = () =>
+    sheet.evaluate(async (el) => {
+      for (let round = 0; round < 10; round++) {
+        const moving = el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" || a.pending);
+        if (moving.length === 0) return;
+        await Promise.all(moving.map((a) => a.finished.catch(() => undefined)));
+      }
+    });
   await settled();
   if (then) {
     await then();

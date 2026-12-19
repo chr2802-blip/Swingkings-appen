@@ -72,7 +72,7 @@ test("the privacy page is open to anybody, from the login page", async ({ page }
   await expect(page.getByRole("heading", { name: "Hvad der gemmes" })).toBeVisible();
 
   await page.goto("/login");
-  await expect(page.getByText("Glemt adgangskoden? Bed holdets admin om en midlertidig.")).toBeVisible();
+  await expect(page.getByText("Glemt adgangskoden? Spørg holdets admin.")).toBeVisible();
   await page.getByRole("link", { name: "Privatliv" }).click();
   await expect(page).toHaveURL(/\/privatliv$/);
   await expect(page.getByRole("heading", { name: "Privatliv", level: 1 })).toBeVisible();
