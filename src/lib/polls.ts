@@ -74,3 +74,28 @@ export function cleanOptions(raw: string[]): string[] {
   }
   return result;
 }
+
+/**
+ * An answer written "Titel - forklaring" is shown as a title with its explanation under it:
+ * everything before the first dash with a space on each side (-, – or —) is the title, the
+ * rest the explanation, its first letter made a capital. An answer with no such dash, or with
+ * nothing on one side of it, is all title.
+ */
+export function answerParts(text: string): { title: string; detail: string | null } {
+  const match = /^(.+?)\s+[-–—]\s+(.+)$/.exec(text.trim());
+  if (!match) return { title: text.trim(), detail: null };
+  const detail = match[2].trim();
+  return { title: match[1].trim(), detail: detail.charAt(0).toLocaleUpperCase("da") + detail.slice(1) };
+}
+
+/** Longest answer that still fits half the width of a phone without breaking a word. */
+export const SHORT_ANSWER = 14;
+
+/**
+ * Two columns only when there are more than four answers and every one is short, with no
+ * explanation: ugedage side by side, while a long answer keeps the whole width and no word
+ * is split over two lines.
+ */
+export function answersInTwoColumns(texts: string[]): boolean {
+  return texts.length > 4 && texts.every((text) => text.trim().length <= SHORT_ANSWER && !answerParts(text).detail);
+}

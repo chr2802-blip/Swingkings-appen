@@ -227,6 +227,45 @@ test("a poll with several answers is ticked and sent with Stem", async ({ page, 
   expect((await db.pollVote.findMany({ include: { option: true }, orderBy: { option: { position: "asc" } } })).map((v) => v.option.text)).toEqual(["Mandag", "Fredag"]);
 });
 
+test("an answer written \"Titel - forklaring\" shows its title over the explanation, one to a line", async ({ page, loginAs }) => {
+  const { team, anna, bo } = await squad();
+  const roles = [
+    "Kridtbanden - hjælp et par gange med at kridte op",
+    "Bødekasseformand - hjælp med at give bøder og beslut hvilke bøder vi har",
+    "Grillmester - sørg for at vi griller på udvalgte hjemmekampe",
+    "Festudvalg - sørg for at vi afholder nogle sociale arrangementer",
+    "Materialeudvalg - sørg for at der er styr på bolde og materialer",
+  ];
+  const days = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag"];
+  for (const [question, answers] of [["Ansvarsområder", roles], ["Hvilke dage?", days]] as const) {
+    await db.post.create({
+      data: {
+        teamId: team.id,
+        authorId: anna.id,
+        body: question,
+        poll: {
+          create: { teamId: team.id, multipleChoice: true, options: { create: answers.map((text, position) => ({ text, position })) } },
+        },
+      },
+    });
+  }
+  await loginAs(bo);
+  await page.goto("/oversigt");
+
+  const treasurer = page.getByRole("checkbox", { name: "Bødekasseformand – Hjælp med at give bøder og beslut hvilke bøder vi har" });
+  await expect(treasurer).toBeVisible();
+  // The long answers are one to a line, the short ones two side by side.
+  const left = async (name: string) => (await page.getByRole("checkbox", { name, exact: name.length < 10 }).boundingBox())!.x;
+  expect(await left("Kridtbanden – Hjælp et par gange med at kridte op")).toBe(await left("Bødekasseformand – Hjælp med at give bøder og beslut hvilke bøder vi har"));
+  expect(await left("Tirsdag")).toBeGreaterThan(await left("Mandag"));
+
+  await treasurer.check();
+  const roleForm = page.locator("form").filter({ has: treasurer });
+  await roleForm.getByRole("button", { name: "Stem", exact: true }).click();
+  await expect(page.getByText("1 har stemt")).toBeVisible();
+  expect((await db.pollVote.findFirstOrThrow({ include: { option: true } })).option.text).toBe(roles[1]);
+});
+
 test("an anonymous poll never names who voted", async ({ page, loginAs }) => {
   const { team, admin, anna, bo } = await squad();
   const post = await db.post.create({
