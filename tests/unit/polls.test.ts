@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHORT_ANSWER, answerParts, answersInTwoColumns, checkVote, cleanOptions, isOpen, resultsHidden, tally } from "@/lib/polls";
+import { MAX_POLL_OPTIONS, SHORT_ANSWER, answerParts, answersInTwoColumns, checkVote, cleanOptions, isOpen, planPollAnswers, resultsHidden, tally } from "@/lib/polls";
 import { pollView } from "@/lib/feed";
 
 const now = new Date("2026-11-05T12:00:00Z");
@@ -132,5 +132,65 @@ describe("answersInTwoColumns", () => {
   it("gives a long answer, or one with an explanation, the whole width", () => {
     expect(answersInTwoColumns([...days, "x".repeat(SHORT_ANSWER + 1)])).toBe(false);
     expect(answersInTwoColumns([...days, "Grill - pølser"])).toBe(false);
+  });
+});
+
+describe("planPollAnswers", () => {
+  const typed = [
+    { id: "a", text: "Fredag", isPlayer: false },
+    { id: "b", text: "Lørdag", isPlayer: false },
+  ];
+
+  it("rewords, reorders, adds and takes off while nobody has voted", () => {
+    expect(
+      planPollAnswers(typed, [{ id: "b", text: " Lørdag aften " }, { id: null, text: "Søndag" }, { id: null, text: "  " }], false),
+    ).toEqual({
+      ok: true,
+      renames: [{ id: "b", text: "Lørdag aften", position: 0 }],
+      removes: ["a"],
+      adds: [{ text: "Søndag", position: 1 }],
+    });
+    // An emptied answer is one taken off.
+    expect(planPollAnswers(typed, [{ id: "a", text: "" }, { id: "b", text: "Lørdag" }, { id: null, text: "Søndag" }], false)).toMatchObject({
+      ok: true,
+      removes: ["a"],
+    });
+  });
+
+  it("only rewords and adds once somebody has voted", () => {
+    expect(planPollAnswers(typed, [{ id: "a", text: "Fredag kl. 20" }, { id: "b", text: "Lørdag" }, { id: null, text: "Søndag" }], true)).toEqual({
+      ok: true,
+      renames: [
+        { id: "a", text: "Fredag kl. 20", position: 0 },
+        { id: "b", text: "Lørdag", position: 1 },
+      ],
+      removes: [],
+      adds: [{ text: "Søndag", position: 2 }],
+    });
+    expect(planPollAnswers(typed, [{ id: "a", text: "Fredag" }, { id: null, text: "Søndag" }], true)).toEqual({
+      ok: false,
+      error: "Der er stemt, så svar kan ikke fjernes – kun rettes og tilføjes.",
+    });
+  });
+
+  it("refuses too few, too many, the same answer twice and an answer that is not the poll's", () => {
+    expect(planPollAnswers(typed, [{ id: "a", text: "Fredag" }], false)).toEqual({ ok: false, error: "En afstemning skal have mindst to svarmuligheder." });
+    const many = Array.from({ length: MAX_POLL_OPTIONS - 1 }, (_, i) => ({ id: null, text: `Svar ${i}` }));
+    expect(planPollAnswers(typed, [...typed, ...many], false)).toEqual({ ok: false, error: `Højst ${MAX_POLL_OPTIONS} svarmuligheder.` });
+    expect(planPollAnswers(typed, [...typed, { id: null, text: "fredag" }], false)).toEqual({ ok: false, error: "To svar er ens." });
+    expect(planPollAnswers(typed, [{ id: "x", text: "Fredag" }, { id: "b", text: "Lørdag" }], false)).toEqual({ ok: false, error: "Svaret findes ikke." });
+    expect(planPollAnswers(typed, [{ id: "a", text: "Fredag" }, { id: "a", text: "Lørdag" }], false)).toEqual({ ok: false, error: "Svaret findes ikke." });
+  });
+
+  it("leaves a player from the roster as it is, first, and counts it", () => {
+    const withPlayers = [{ id: "p", text: "Anna", isPlayer: true }, ...typed];
+    expect(planPollAnswers(withPlayers, [{ id: "p", text: "Hacket" }, ...typed], false)).toEqual({ ok: false, error: "Svaret findes ikke." });
+    expect(planPollAnswers(withPlayers, [{ id: null, text: "anna" }, ...typed], false)).toEqual({ ok: false, error: "To svar er ens." });
+    expect(planPollAnswers(withPlayers, [{ id: "b", text: "Lørdag" }], false)).toEqual({
+      ok: true,
+      renames: [{ id: "b", text: "Lørdag", position: 1 }],
+      removes: ["a"],
+      adds: [],
+    });
   });
 });

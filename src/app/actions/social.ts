@@ -13,7 +13,7 @@ import { readPhotoChoices, discardPhotos, discardPhotosWhereFiled } from "@/lib/
 import { MAX_CHAT_PHOTOS } from "@/lib/photo-file";
 import { teamRoster } from "@/lib/roster";
 import { castVote } from "@/lib/voting";
-import { MAX_POST_PHOTOS } from "@/lib/polls";
+import { MAX_POST_PHOTOS, isOpen, planPollAnswers } from "@/lib/polls";
 import { readPollForm } from "@/lib/poll-form";
 import { checkRateLimit, recordAttempt } from "@/lib/rate-limit";
 import { announce } from "@/lib/realtime";
@@ -190,8 +190,9 @@ export async function deletePost(_prev: ActionResult, formData: FormData): Promi
 
 /**
  * Changing a post afterwards: its words and its pictures (kept, taken off, added, in the
- * order sent). The poll is left as it was made — people have voted on those answers. A
- * post still needs something in it.
+ * order sent), and an open poll's answers (`planPollAnswers`: reworded and added to, and
+ * taken off only while nobody has voted). Everything else about the poll — anonymous,
+ * several answers, hidden result — stays as it was made. A post still needs something in it.
  */
 export async function editPost(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await requireTeamUser();
@@ -202,11 +203,34 @@ export async function editPost(_prev: ActionResult, formData: FormData): Promise
     teamId: true,
     teams: SHARED_WITH,
     photos: { select: { photoId: true } },
-    poll: { select: { id: true } },
+    poll: {
+      select: {
+        id: true,
+        closedAt: true,
+        closesAt: true,
+        options: { orderBy: { position: "asc" }, select: { id: true, text: true, playerId: true } },
+        _count: { select: { ballots: true } },
+      },
+    },
     body: true,
   });
   if (!post) return fail("Opslaget findes ikke.");
   if (!canChangePost(user, user.teamId, post)) return fail("Det er ikke dit opslag.");
+  // The answers come only from a form that shows them (`pollAnswers` "on"): an open poll's.
+  let answers: Extract<ReturnType<typeof planPollAnswers>, { ok: true }> | null = null;
+  if (post.poll && formData.get("pollAnswers") === "on") {
+    if (!isOpen(post.poll)) return fail("Afstemningen er lukket, så svarene kan ikke ændres.");
+    const ids = formData.getAll("pollAnswerId").map(String);
+    const texts = formData.getAll("pollAnswer").map(String);
+    if (ids.length !== texts.length) return fail("Svarene kunne ikke læses.");
+    const plan = planPollAnswers(
+      post.poll.options.map((o) => ({ id: o.id, text: o.text, isPlayer: o.playerId !== null })),
+      texts.map((text, i) => ({ id: ids[i] || null, text })),
+      post.poll._count.ballots > 0,
+    );
+    if (!plan.ok) return fail(plan.error);
+    answers = plan;
+  }
   const text = body.safeParse(formData.get("body") ?? undefined);
   if (!text.success) return fail(`Teksten er for lang (højst ${MAX_MESSAGE} tegn).`);
   const before = post.photos.map((p) => p.photoId);
@@ -222,6 +246,7 @@ export async function editPost(_prev: ActionResult, formData: FormData): Promise
     prisma.postPhoto.createMany({ data: photos.photoIds.map((photoId, position) => ({ postId: post.id, photoId, position })) }),
     // eslint-disable-next-line no-restricted-syntax -- the post was found within this team's reach just above
     prisma.post.updateMany({ where: { id: post.id }, data: { body: text.data, editedAt: new Date() } }),
+    ...(answers && post.poll ? pollAnswerWrites(post.poll.id, answers) : []),
   ]);
   // The pictures taken off belonged to this post and nothing else.
   await discardPhotosWhereFiled(before.filter((id) => !photos.photoIds.includes(id)));
@@ -241,6 +266,24 @@ export async function editPost(_prev: ActionResult, formData: FormData): Promise
   announceTo(teamsOf(post), FEED_CHANGED);
   revalidatePath("/oversigt");
   return ok();
+}
+
+/**
+ * The writes that edit a poll's answers. `PollOption` has no team of its own: the poll is
+ * the post's, found within the team's reach by the caller. A removal is guarded on the
+ * answer having no vote, so a vote cast meanwhile is never deleted with it.
+ */
+function pollAnswerWrites(pollId: string, plan: Extract<ReturnType<typeof planPollAnswers>, { ok: true }>) {
+  return [
+    // eslint-disable-next-line no-restricted-syntax -- the poll's post was found within this team's reach
+    prisma.pollOption.deleteMany({ where: { pollId, id: { in: plan.removes }, anonymousVotes: 0, votes: { none: {} } } }),
+    ...plan.renames.map(({ id, text, position }) =>
+      // eslint-disable-next-line no-restricted-syntax -- the poll's post was found within this team's reach
+      prisma.pollOption.updateMany({ where: { id, pollId }, data: { text, position } }),
+    ),
+    // eslint-disable-next-line no-restricted-syntax -- the poll's post was found within this team's reach
+    prisma.pollOption.createMany({ data: plan.adds.map(({ text, position }) => ({ pollId, text, position })) }),
+  ];
 }
 
 /**

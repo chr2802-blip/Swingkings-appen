@@ -301,6 +301,63 @@ describe("feed posts", () => {
     expect(await prisma.pollVote.count()).toBe(1);
   });
 
+  it("edits an open poll's answers: reworded and added to, taken off only before anybody has voted", async () => {
+    const { team, admin, anna, bo } = await makeSquad();
+    const { post, poll, optionIds } = await makePoll(team.id, anna.id, { texts: ["Fredag", "Lørdag", "Søndag"] });
+    const [fri, sat, sun] = optionIds as [string, string, string];
+    const answers = (rows: [string, string][]) =>
+      formData({ id: post.id, body: "Fest?", pollAnswers: "on", pollAnswerId: rows.map((r) => r[0]), pollAnswer: rows.map((r) => r[1]) });
+    const texts = async () =>
+      (await prisma.pollOption.findMany({ where: { pollId: poll.id }, orderBy: { position: "asc" } })).map((o) => o.text);
+
+    // Nobody has voted: Søndag goes, Lørdag is reworded and moved up, Torsdag is added.
+    await signIn(anna);
+    expect(await editPost(undefined, answers([[sat, "Lørdag aften"], [fri, "Fredag"], ["", "Torsdag"]]))).toEqual({ ok: true });
+    expect(await texts()).toEqual(["Lørdag aften", "Fredag", "Torsdag"]);
+    expect(await prisma.pollOption.count({ where: { id: sun } })).toBe(0);
+
+    // A teammate who did not write it may not; an admin may.
+    await signIn(bo);
+    expect(await editPost(undefined, answers([[sat, "Kapret"], [fri, "Fredag"]]))).toEqual({ ok: false, error: "Det er ikke dit opslag." });
+    await vote(undefined, formData({ pollId: poll.id, optionId: fri }));
+
+    // Once somebody has voted an answer can be reworded and added, never taken off — the vote stays.
+    await signIn(admin);
+    expect(await editPost(undefined, answers([[sat, "Lørdag aften"], [fri, "Fredag kl. 20"]]))).toEqual({
+      ok: false,
+      error: "Der er stemt, så svar kan ikke fjernes – kun rettes og tilføjes.",
+    });
+    const torsdag = (await prisma.pollOption.findFirstOrThrow({ where: { pollId: poll.id, text: "Torsdag" } })).id;
+    expect(await editPost(undefined, answers([[sat, "Lørdag aften"], [fri, "Fredag kl. 20"], [torsdag, "Torsdag"], ["", "Næste weekend"]]))).toEqual({ ok: true });
+    expect(await texts()).toEqual(["Lørdag aften", "Fredag kl. 20", "Torsdag", "Næste weekend"]);
+    expect(await prisma.pollVote.findMany({ select: { optionId: true } })).toEqual([{ optionId: fri }]);
+
+    // Another poll's answer is not this poll's.
+    const other = await makePoll(team.id, anna.id);
+    expect(await editPost(undefined, answers([[other.optionIds[0]!, "Fremmed"], [fri, "Fredag"]]))).toEqual({ ok: false, error: "Svaret findes ikke." });
+
+    // Closed, its answers stand.
+    await prisma.poll.update({ where: { id: poll.id }, data: { closedAt: new Date() } });
+    expect(await editPost(undefined, answers([[sat, "Lørdag"], [fri, "Fredag"], [torsdag, "Torsdag"]]))).toEqual({
+      ok: false,
+      error: "Afstemningen er lukket, så svarene kan ikke ændres.",
+    });
+    expect(await texts()).toEqual(["Lørdag aften", "Fredag kl. 20", "Torsdag", "Næste weekend"]);
+  });
+
+  it("adds an answer to an anonymous poll without touching its counts", async () => {
+    const { team, anna, bo } = await makeSquad();
+    const { post, poll, optionIds } = await makePoll(team.id, anna.id, { anonymous: true });
+    await signIn(bo);
+    await vote(undefined, formData({ pollId: poll.id, optionId: optionIds[1]! }));
+    await signIn(anna);
+    expect(
+      await editPost(undefined, formData({ id: post.id, body: "Fest?", pollAnswers: "on", pollAnswerId: [...optionIds, ""], pollAnswer: ["Fredag", "Lørdag", "Søndag"] })),
+    ).toEqual({ ok: true });
+    const options = await prisma.pollOption.findMany({ where: { pollId: poll.id }, orderBy: { position: "asc" } });
+    expect(options.map((o) => [o.text, o.anonymousVotes])).toEqual([["Fredag", 0], ["Lørdag", 1], ["Søndag", 0]]);
+  });
+
   it("lets every role pin and unpin anybody's post; pressing twice the same way changes nothing", async () => {
     const { team, anna, bo, treasurer, admin } = await makeSquad();
     const post = await prisma.post.create({ data: { teamId: team.id, authorId: anna.id, body: "Vigtigt" } });

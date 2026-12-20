@@ -385,6 +385,54 @@ test("the author edits a post's words, an admin edits anybody's, and a teammate 
   expect(await db.post.findUniqueOrThrow({ where: { id: post.id } })).toMatchObject({ body: "Træning aflyst", authorId: anna.id });
 });
 
+test("a poll's answers are reworded and added to from Rediger opslag, and taken off only before anybody has voted", async ({ page, loginAs }) => {
+  const { team, anna, bo } = await squad();
+  const post = await db.post.create({
+    data: {
+      teamId: team.id,
+      authorId: anna.id,
+      body: "Hvornår holder vi fest?",
+      poll: { create: { teamId: team.id, options: { create: ["Fredag", "Lørdg", "Søndag"].map((text, position) => ({ text, position })) } } },
+    },
+    include: { poll: { include: { options: true } } },
+  });
+
+  await loginAs(anna);
+  await page.goto("/oversigt");
+  await page.getByRole("button", { name: "Handlinger" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Rediger opslag" }).click();
+  const edit = page.getByRole("dialog", { name: "Rediger opslag" });
+  await edit.getByRole("textbox", { name: "Svar 2", exact: true }).fill("Lørdag");
+  await edit.getByRole("button", { name: "Fjern svar 3" }).click();
+  await edit.getByRole("button", { name: "+ Tilføj svar" }).click();
+  await edit.getByRole("textbox", { name: "Svar 3", exact: true }).fill("Torsdag");
+  await edit.getByRole("button", { name: "Gem" }).click();
+  await expect(edit).toBeHidden();
+  await expect(page.getByRole("button", { name: "Torsdag" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lørdag" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Søndag" })).toHaveCount(0);
+
+  const friday = post.poll!.options.find((o) => o.text === "Fredag")!;
+  await db.pollVote.create({ data: { pollId: post.poll!.id, optionId: friday.id, voterId: bo.id } });
+  await db.pollBallot.create({ data: { pollId: post.poll!.id, userId: bo.id } });
+  await page.reload();
+  await page.getByRole("button", { name: "Handlinger" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Rediger opslag" }).click();
+  await expect(edit.getByText("Der er stemt, så svar kan rettes og tilføjes, men ikke fjernes.")).toBeVisible();
+  await expect(edit.getByRole("button", { name: /Fjern svar/ })).toHaveCount(0);
+  await edit.getByRole("button", { name: "+ Tilføj svar" }).click();
+  await edit.getByRole("textbox", { name: "Svar 4", exact: true }).fill("Næste weekend");
+  await edit.getByRole("button", { name: "Gem" }).click();
+  await expect(edit).toBeHidden();
+  await expect.poll(async () => (await db.pollOption.findMany({ where: { pollId: post.poll!.id }, orderBy: { position: "asc" } })).map((o) => o.text)).toEqual([
+    "Fredag",
+    "Lørdag",
+    "Torsdag",
+    "Næste weekend",
+  ]);
+  expect(await db.pollVote.count()).toBe(1);
+});
+
 test("anybody pins a post to the top of the feed and lets it go again", async ({ page, loginAs }) => {
   const { team, anna, bo } = await squad();
   const old = await db.post.create({ data: { teamId: team.id, authorId: anna.id, body: "Husk kontingent", createdAt: new Date(Date.now() - 86_400_000) } });
