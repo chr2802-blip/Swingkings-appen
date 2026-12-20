@@ -99,3 +99,50 @@ export const SHORT_ANSWER = 14;
 export function answersInTwoColumns(texts: string[]): boolean {
   return texts.length > 4 && texts.every((text) => text.trim().length <= SHORT_ANSWER && !answerParts(text).detail);
 }
+
+export type PollAnswerRow = { id: string; text: string; isPlayer: boolean };
+export type PollAnswerPlan =
+  | { ok: true; renames: { id: string; text: string; position: number }[]; removes: string[]; adds: { text: string; position: number }[] }
+  | { ok: false; error: string };
+
+/**
+ * What editing an open poll's answers does. `submitted` is the typed answers in the order
+ * shown, each with the id of the answer it was (`null` for one added). A player on the
+ * roster as an answer is not typed and stays as it is, first. A typed answer left out — or
+ * emptied — is taken off, but only while nobody has voted (`anyVotes`): after that the
+ * answers can be reworded and added to, never taken away, so no vote is lost and nobody
+ * learns which answers have votes. The rest is as when the poll was made: at least two
+ * answers, at most `MAX_POLL_OPTIONS`, none the same as another.
+ */
+export function planPollAnswers(
+  existing: PollAnswerRow[],
+  submitted: { id: string | null; text: string }[],
+  anyVotes: boolean,
+): PollAnswerPlan {
+  const typed = new Map(existing.filter((o) => !o.isPlayer).map((o) => [o.id, o]));
+  const players = existing.filter((o) => o.isPlayer);
+  const seen = new Set<string>();
+  const kept: { id: string | null; text: string }[] = [];
+  for (const row of submitted) {
+    const text = row.text.trim().slice(0, 200);
+    if (row.id !== null) {
+      if (!typed.has(row.id) || seen.has(row.id)) return { ok: false, error: "Svaret findes ikke." };
+      seen.add(row.id);
+    }
+    if (text) kept.push({ id: row.id, text });
+  }
+  const removes = [...typed.keys()].filter((id) => !kept.some((row) => row.id === id));
+  if (removes.length > 0 && anyVotes) return { ok: false, error: "Der er stemt, så svar kan ikke fjernes – kun rettes og tilføjes." };
+  const all = [...players.map((p) => p.text), ...kept.map((row) => row.text)];
+  if (all.length < 2) return { ok: false, error: "En afstemning skal have mindst to svarmuligheder." };
+  if (all.length > MAX_POLL_OPTIONS) return { ok: false, error: `Højst ${MAX_POLL_OPTIONS} svarmuligheder.` };
+  if (new Set(all.map((t) => t.toLocaleLowerCase("da"))).size !== all.length) return { ok: false, error: "To svar er ens." };
+  const renames: { id: string; text: string; position: number }[] = [];
+  const adds: { text: string; position: number }[] = [];
+  kept.forEach((row, index) => {
+    const position = players.length + index;
+    if (row.id === null) adds.push({ text: row.text, position });
+    else renames.push({ id: row.id, text: row.text, position });
+  });
+  return { ok: true, renames, removes, adds };
+}

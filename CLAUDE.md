@@ -208,8 +208,9 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   `resultsShownAt`, "Offentliggør resultat" in the ⋯ menu, which tells the team).
 - **A feed post's pictures** are `PostPhoto` rows (up to `MAX_POST_PHOTOS`), read with
   `readPhotoChoices`.
-- **A feed post** is edited (`editPost`: words and pictures, never the poll) and deleted by
-  its author or `canAdministerTeam`; anybody on the team pins and unpins it (`pinPost`).
+- **A feed post** is edited (`editPost`: words, pictures and an open poll's answers —
+  reworded and added to, taken off only while nobody has voted (`planPollAnswers`); never
+  its other settings) and deleted by its author or `canAdministerTeam`; anybody on the team pins and unpins it (`pinPost`).
   Pinned posts lead the first page of `feedPosts` and are not counted in its pages
   (`nextFeedCursor`). A single-choice poll is voted by pressing the answer; only a
   multiple-choice one has "Stem".

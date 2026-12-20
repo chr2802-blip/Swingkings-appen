@@ -2,13 +2,13 @@
 
 import { createContext, useContext, useState } from "react";
 import { Modal, ModalBody, ModalFooter } from "@/components/modal";
-import { Button, Field, Textarea } from "@/components/ui";
+import { Button, Field, Input, Textarea } from "@/components/ui";
 import { DialogForm } from "@/components/form-dialog";
 import { MultiPhotoField } from "@/components/multi-photo-field";
 import { MentionTextarea, type MentionMember } from "@/components/mention-picker";
 import { useFormAction } from "@/components/use-form-action";
 import { closePoll, deletePost, editPost, pinPost, showPollResults } from "@/app/actions/social";
-import { MAX_POST_PHOTOS } from "@/lib/polls";
+import { MAX_POLL_OPTIONS, MAX_POST_PHOTOS } from "@/lib/polls";
 import type { PollViewData } from "@/components/poll-view";
 import type { FormAction } from "@/lib/action-result";
 
@@ -212,12 +212,73 @@ export function PostMenu({
                   <Textarea id={`body-${postId}`} name="body" rows={4} maxLength={4000} defaultValue={body ?? ""} />
                 )}
               </Field>
-              {poll && <p className="text-xs text-slate-500">Afstemningen kan ikke ændres, når den først er delt.</p>}
+              {poll && poll.open && <PollAnswersField poll={poll} />}
+              {poll && !poll.open && <p className="text-xs text-slate-500">Afstemningen er lukket, så svarene kan ikke ændres.</p>}
             </DialogForm>
           )}
         </Modal>
       )}
     </>
+  );
+}
+
+/**
+ * An open poll's answers, in the edit dialog: typed ones are reworded, and more are added.
+ * One is taken off only while nobody has voted — after that the ✕ is not drawn, and the
+ * action refuses it too (`planPollAnswers`). Players from the roster stay as they are.
+ */
+function PollAnswersField({ poll }: { poll: PollViewData }) {
+  const players = poll.options.filter((o) => o.isPlayer);
+  const [rows, setRows] = useState(() =>
+    poll.options.filter((o) => !o.isPlayer).map((o, key) => ({ key, id: o.id as string | null, text: o.text })),
+  );
+  const [nextKey, setNextKey] = useState(rows.length);
+  const canRemove = poll.ballots === 0;
+  const total = players.length + rows.length;
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1 text-sm font-medium">Svarmuligheder</legend>
+      <input type="hidden" name="pollAnswers" value="on" />
+      {players.length > 0 && (
+        <p className="text-xs text-slate-500">{players.map((p) => p.text).join(", ")}</p>
+      )}
+      {rows.map((row, index) => (
+        <div key={row.key} className="flex gap-2">
+          <input type="hidden" name="pollAnswerId" value={row.id ?? ""} />
+          <Input
+            name="pollAnswer"
+            value={row.text}
+            onChange={(e) => setRows((all) => all.map((r) => (r.key === row.key ? { ...r, text: e.target.value } : r)))}
+            maxLength={200}
+            aria-label={`Svar ${players.length + index + 1}`}
+            placeholder={`Svar ${players.length + index + 1}`}
+          />
+          {(canRemove || row.id === null) && total > 2 && (
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`Fjern svar ${players.length + index + 1}`}
+              onClick={() => setRows((all) => all.filter((r) => r.key !== row.key))}
+            >
+              ✕
+            </Button>
+          )}
+        </div>
+      ))}
+      {total < MAX_POLL_OPTIONS && (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setRows((all) => [...all, { key: nextKey, id: null, text: "" }]);
+            setNextKey((k) => k + 1);
+          }}
+        >
+          + Tilføj svar
+        </Button>
+      )}
+      {!canRemove && <p className="text-xs text-slate-500">Der er stemt, så svar kan rettes og tilføjes, men ikke fjernes.</p>}
+    </fieldset>
   );
 }
 
