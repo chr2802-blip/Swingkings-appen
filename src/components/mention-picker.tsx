@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Avatar } from "@/components/photo";
 import { Textarea } from "@/components/ui";
 import { EVERYONE, activeMention, insertMention, offersEveryone, suggestMembers } from "@/lib/mentions";
@@ -33,6 +33,18 @@ export function useMentionPicker({
   const [caret, setCaret] = useState(0);
   const [highlight, setHighlight] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
+  /** Where the caret goes once the chosen name is in the box. */
+  const placeCaret = useRef<number | null>(null);
+
+  // Before anything else can happen: the box has the name, and the caret goes after it now,
+  // not a frame later, when a key pressed straight away has already been written at the end.
+  useLayoutEffect(() => {
+    const at = placeCaret.current;
+    if (at === null) return;
+    placeCaret.current = null;
+    input.current?.focus();
+    input.current?.setSelectionRange(at, at);
+  });
 
   const mention = activeMention(value, caret);
   const suggestions =
@@ -53,10 +65,7 @@ export function useMentionPicker({
     const next = insertMention(value, mention.start, caret, member.name);
     setValue(next.value);
     setCaret(next.caret);
-    requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.setSelectionRange(next.caret, next.caret);
-    });
+    placeCaret.current = next.caret;
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
