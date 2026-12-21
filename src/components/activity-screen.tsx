@@ -272,6 +272,10 @@ export async function ActivityScreen({
                       </div>
                     )}
                     {going.length > 0 ? <SignupFaces people={going} shirts={new Map((everybody ?? roster).map((m) => [m.userId, m.shirtNumber]))} /> : <p className="text-sm text-slate-500">Ingen tilmeldte endnu. Bliv den første på holdkortet.</p>}
+                    {/* The KampKlar feed is read now and then, so a sign-up made there shows up a while later. */}
+                    {fromKampKlar && (
+                      <p className="text-xs text-slate-500">Der kan gå op til 15 min., før en tilmelding i KampKlar vises her.</p>
+                    )}
                   </Card>
                 </section>
 
