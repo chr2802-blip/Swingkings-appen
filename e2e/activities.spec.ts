@@ -47,6 +47,8 @@ test("players sign up for a hand-made activity and see who comes", async ({ page
   await expect(page.getByText("Kommer du?")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Jeg kommer ikke" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("heading", { name: "Tilmeldte (1)" })).toBeVisible();
+  // A sign-up made here shows at once: no word of KampKlar's delay.
+  await expect(page.getByText(/op til 15 min/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Anna", exact: true })).toBeVisible();
 
   await loginAs(bo);
@@ -197,6 +199,8 @@ test("an activity from KampKlar takes no sign-ups, links to KampKlar and shows o
   // Where it came from and when it was read is nobody's business on the page.
   await expect(page.getByText(/Fra DBU KampKlar|Hentet fra KampKlar/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Tilmeldte (3)" })).toBeVisible();
+  // A sign-up made in KampKlar takes a while to arrive, and the list says so.
+  await expect(page.getByText("Der kan gå op til 15 min., før en tilmelding i KampKlar vises her.")).toBeVisible();
   // "Kasserer" in KampKlar is the one member whose name starts so.
   await expect(page.getByRole("link", { name: "Kasserer Kim" })).toBeVisible();
   // Nobody else: not Bo's afbud, nor those who have not answered.
@@ -270,6 +274,7 @@ test("an activity from KampKlar whose feed carries no sign-ups has nobody signed
   await expect(page.getByText("Ingen tilmeldte endnu.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Åbn i KampKlar/ })).toHaveCount(0);
   await expect(page.getByText(/hentet fra KampKlar/i)).toHaveCount(0);
+  await expect(page.getByText(/op til 15 min/)).toBeVisible();
 });
 
 test("an activity's tabs are swiped or tapped between, each at its own address", async ({ page, loginAs }) => {
