@@ -10,9 +10,6 @@ import { useChangingVote } from "@/components/post-menu";
 import { vote } from "@/app/actions/social";
 import { answerParts, answersInTwoColumns } from "@/lib/polls";
 
-/** Results show this many answers until "Vis alle" is pressed. */
-const RESULTS_SHOWN = 5;
-
 export type PollOptionView = {
   id: string;
   text: string;
@@ -51,23 +48,31 @@ export type PollViewData = {
 /**
  * A poll on a post. Before voting: the answers to pick, in two columns when there are more
  * than four and all are short (`answersInTwoColumns`), else one to a line. An answer written
- * "Titel - forklaring" shows its title with the explanation under it (`AnswerText`). With one answer allowed each answer is a button and
- * pressing it is the vote; with several, they are ticked and sent with "Stem". After
- * voting — or once it is closed — the results, most votes first, their bars growing in.
- * Pressing "x har stemt" — on the right of "Vis alle", or in its place when there is none —
- * lists who voted for what; before the viewer has voted in an open poll it lists who has
+ * "Titel - forklaring" shows its title with the explanation under it (`AnswerText`). Each
+ * answer is a button and pressing it is the vote — there is no "Stem". With several answers
+ * allowed, a press adds that answer to the viewer's vote (or takes it off) and sends the
+ * whole choice at once, and the results' rows go on being pressable while the poll is open,
+ * so more can be added after the first. The one exception is an anonymous poll with several
+ * answers: its vote cannot be changed, so those are ticked and sent together with "Stem".
+ * After voting — or once it is closed — the results, most votes first, their bars growing in.
+ * Every answer is always shown, results included — never folded behind a "Vis alle".
+ * Pressing "x har stemt", under the answers, lists who voted for what; before the viewer has voted in an open poll it lists who has
  * voted and not what they chose. Never in an anonymous poll. Voting again and closing
  * the poll are in the post's ⋯ menu (`PostMenu`). A poll made with its result hidden
  * shows no counts and nobody's choices to anybody until it is shown from that menu.
  */
 export function PollView({ poll }: { poll: PollViewData }) {
   const { changing, setChanging } = useChangingVote();
-  const [showAll, setShowAll] = useState(false);
   const [showVotes, setShowVotes] = useState(false);
   const [state, setState] = useState<ActionResult>(undefined);
   const [pending, startTransition] = useTransition();
   /** The answer just pressed, while its vote is on the way. */
   const [pressed, setPressed] = useState<string | null>(null);
+  /** Several answers allowed: the viewer's choice as pressed, until the server's arrives. */
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const chosen = picked ?? poll.myChoices;
+  /** Several answers, each press sent at once: not for an anonymous vote, which is final. */
+  const toggles = poll.multipleChoice && !poll.anonymous && poll.open;
 
   function send(optionIds: string[]) {
     const data = new FormData();
@@ -77,8 +82,18 @@ export function PollView({ poll }: { poll: PollViewData }) {
       const result = await vote(undefined, data);
       setState(result);
       setPressed(null);
+      setPicked(null);
       if (result?.ok) setChanging(false);
     });
+  }
+
+  /** Adds the answer to the viewer's vote, or takes it off, and sends the choice at once. */
+  function toggle(optionId: string) {
+    const next = chosen.includes(optionId) ? chosen.filter((id) => id !== optionId) : [...chosen, optionId];
+    // A vote of nothing is no vote: the last answer stays until another is pressed.
+    if (next.length === 0) return;
+    setPicked(next);
+    send(next);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -97,7 +112,6 @@ export function PollView({ poll }: { poll: PollViewData }) {
   const answer = `press-card flex h-full w-full cursor-pointer items-center rounded-xl border border-slate-200 bg-white text-left text-sm ${
     twoColumns ? "gap-2 px-2.5 py-2" : "gap-2.5 px-3 py-2.5"
   }`;
-  const shown = showAll ? poll.options : poll.options.slice(0, RESULTS_SHOWN);
 
   return (
     <div className="space-y-3 rounded-2xl bg-slate-50 p-4">
@@ -114,28 +128,33 @@ export function PollView({ poll }: { poll: PollViewData }) {
 
       {showResults ? (
         <ul className="space-y-2">
-          {shown.map((option, index) => (
+          {poll.options.map((option, index) => (
             <li key={option.id} className="animate-row-in" style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}>
-              <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <ResultRow
+                pressable={toggles}
+                chosen={chosen.includes(option.id)}
+                disabled={pending}
+                onPress={() => toggle(option.id)}
+              >
                 <span
                   aria-hidden
                   className={`animate-bar-grow absolute inset-y-0 left-0 ${option.leading ? "bg-[color-mix(in_srgb,var(--accent)_22%,white)]" : "bg-slate-100"}`}
                   style={{ width: `${Math.round(option.share * 100)}%`, animationDelay: `${120 + Math.min(index, 8) * 60}ms` }}
                 />
-                <div className="relative flex items-center gap-2 px-3 py-2 text-sm">
+                <span className="relative flex items-center gap-2 px-3 py-2 text-sm">
                   {option.isPlayer && <Avatar name={option.text} photoId={option.playerPhotoId} size="xs" />}
                   <AnswerText
                     text={option.text}
                     truncate
                     className={`min-w-0 flex-1 ${option.leading ? "font-semibold" : ""}`}
                     before={option.leading && !poll.open ? "🏆 " : null}
-                    after={poll.myChoices.includes(option.id) && <span className="ml-1 text-xs font-normal text-slate-500">(din stemme)</span>}
+                    after={chosen.includes(option.id) && <span className="ml-1 text-xs font-normal text-slate-500">(din stemme)</span>}
                   />
                   <span className="shrink-0 text-slate-600">
                     {option.votes} · {Math.round(option.share * 100)}%
                   </span>
-                </div>
-              </div>
+                </span>
+              </ResultRow>
             </li>
           ))}
         </ul>
@@ -143,14 +162,18 @@ export function PollView({ poll }: { poll: PollViewData }) {
         <div className="space-y-2">
           <ul aria-label="Svar" className="space-y-1.5">
             {poll.options.map((option) => (
-              <li key={option.id} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
-                {option.isPlayer && <Avatar name={option.text} photoId={option.playerPhotoId} size="xs" />}
-                <AnswerText
-                  text={option.text}
-                  truncate
-                  className="min-w-0 flex-1"
-                  after={poll.myChoices.includes(option.id) && <span className="ml-1 text-xs text-slate-500">(din stemme)</span>}
-                />
+              <li key={option.id}>
+                <ResultRow pressable={toggles} chosen={chosen.includes(option.id)} disabled={pending} onPress={() => toggle(option.id)}>
+                  <span className="flex items-center gap-2 px-3 py-2 text-sm">
+                    {option.isPlayer && <Avatar name={option.text} photoId={option.playerPhotoId} size="xs" />}
+                    <AnswerText
+                      text={option.text}
+                      truncate
+                      className="min-w-0 flex-1"
+                      after={chosen.includes(option.id) && <span className="ml-1 text-xs text-slate-500">(din stemme)</span>}
+                    />
+                  </span>
+                </ResultRow>
               </li>
             ))}
           </ul>
@@ -171,10 +194,10 @@ export function PollView({ poll }: { poll: PollViewData }) {
                   <AnswerText text={option.text} className="min-w-0 flex-1 break-words" />
                 </>
               );
-              const mine = pressed ? pressed === option.id : poll.myChoices.includes(option.id);
+              const mine = toggles ? chosen.includes(option.id) : pressed ? pressed === option.id : poll.myChoices.includes(option.id);
               return (
                 <li key={option.id} className="min-w-0">
-                  {poll.multipleChoice ? (
+                  {poll.multipleChoice && !toggles ? (
                     <label className={`${answer} has-[:checked]:border-[var(--accent)] has-[:checked]:bg-[color-mix(in_srgb,var(--accent)_8%,white)]`}>
                       <input
                         type="checkbox"
@@ -194,7 +217,8 @@ export function PollView({ poll }: { poll: PollViewData }) {
                       aria-busy={pending && pressed === option.id}
                       onClick={() => {
                         setPressed(option.id);
-                        send([option.id]);
+                        if (toggles) toggle(option.id);
+                        else send([option.id]);
                       }}
                       className={`${answer} disabled:cursor-default ${
                         mine ? "border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_8%,white)]" : pending ? "opacity-60" : ""
@@ -213,7 +237,7 @@ export function PollView({ poll }: { poll: PollViewData }) {
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2 empty:hidden">
-            {poll.multipleChoice && (
+            {poll.multipleChoice && !toggles && (
               <Button type="submit" disabled={pending}>
                 {pending ? "Stemmer…" : "Stem"}
               </Button>
@@ -235,15 +259,6 @@ export function PollView({ poll }: { poll: PollViewData }) {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        {showResults && poll.options.length > RESULTS_SHOWN && (
-          <button
-            type="button"
-            onClick={() => setShowAll((value) => !value)}
-            className="press-button -my-1.5 px-1 py-1.5 text-sm font-medium text-[var(--accent-text)]"
-          >
-            {showAll ? "Vis færre" : `Vis alle ${poll.options.length} svar`}
-          </button>
-        )}
         {canSeeVoters ? (
           <button
             type="button"
@@ -265,6 +280,34 @@ export function PollView({ poll }: { poll: PollViewData }) {
         </Modal>
       )}
     </div>
+  );
+}
+
+/**
+ * One answer in the results. Pressable while several answers may be pressed on and off
+ * (`toggles`): a press adds it to the viewer's vote or takes it off. Otherwise a plain box.
+ */
+function ResultRow({
+  pressable,
+  chosen,
+  disabled,
+  onPress,
+  children,
+}: {
+  pressable: boolean;
+  chosen: boolean;
+  disabled: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const box = `relative block w-full overflow-hidden rounded-xl border bg-white text-left ${
+    chosen && pressable ? "border-[var(--accent)]" : "border-slate-200"
+  }`;
+  if (!pressable) return <div className={box}>{children}</div>;
+  return (
+    <button type="button" aria-pressed={chosen} disabled={disabled} onClick={onPress} className={`press-card ${box} disabled:cursor-default`}>
+      {children}
+    </button>
   );
 }
 

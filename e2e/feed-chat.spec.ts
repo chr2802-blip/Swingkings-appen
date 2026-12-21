@@ -151,15 +151,10 @@ test("a poll's many answers sit in two columns, its result leads with the most v
   // button pending for good now and then (see tests/unit/no-suspense.test.ts).
   await page.getByRole("button", { name: "Victor" }).click();
   await expect(page.getByText("2 har stemt")).toBeVisible();
-  // Emil and Victor have a vote each and lead, in the order they were written; the rest follow.
-  await expect(page.locator("li").filter({ hasText: /· \d+%$/ })).toHaveText([/^Emil/, /^Victor.*din stemme/, /^Frederik/, /^Oliver/, /^Lucas/]);
-  // "2 har stemt" sits to the right of "Vis alle", on the same row.
-  const showAll = (await page.getByRole("button", { name: "Vis alle 6 svar" }).boundingBox())!;
-  const count = (await page.getByRole("button", { name: "2 har stemt" }).boundingBox())!;
-  expect(count.x).toBeGreaterThan(showAll.x + showAll.width);
-  expect(Math.abs(count.y + count.height / 2 - (showAll.y + showAll.height / 2))).toBeLessThan(2);
-  await page.getByRole("button", { name: "Vis alle 6 svar" }).click();
-  await expect(page.getByText(/^Mads/)).toBeVisible();
+  // Emil and Victor have a vote each and lead, in the order they were written; the rest
+  // follow — every answer shown, none folded behind a "Vis alle".
+  await expect(page.locator("li").filter({ hasText: /· \d+%$/ })).toHaveText([/^Emil/, /^Victor.*din stemme/, /^Frederik/, /^Oliver/, /^Lucas/, /^Mads/]);
+  await expect(page.getByRole("button", { name: /^Vis alle/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Handlinger" }).click();
   const menu = page.getByRole("dialog");
@@ -199,7 +194,7 @@ test("a poll's many answers sit in two columns, its result leads with the most v
   expect(await db.post.count()).toBe(0);
 });
 
-test("a poll with several answers is ticked and sent with Stem", async ({ page, loginAs }) => {
+test("a poll with several answers votes on each press, with no Stem", async ({ page, loginAs }) => {
   const { team, anna, bo } = await squad();
   await db.post.create({
     data: {
@@ -215,16 +210,56 @@ test("a poll with several answers is ticked and sent with Stem", async ({ page, 
       },
     },
   });
+  const chosen = async () =>
+    (await db.pollVote.findMany({ include: { option: true }, orderBy: { option: { position: "asc" } } })).map((v) => v.option.text);
+  await loginAs(bo);
+  await page.goto("/oversigt");
+  await expect(page.getByRole("button", { name: "Stem", exact: true })).toHaveCount(0);
+  // The first press is the vote.
+  await page.getByRole("button", { name: "Mandag" }).click();
+  await expect(page.getByText("1 har stemt")).toBeVisible();
+  await expect.poll(chosen).toEqual(["Mandag"]);
+  // The results stay pressable: another answer is added, and pressed again it comes off.
+  await page.getByRole("button", { name: /^Fredag/ }).click();
+  await expect.poll(chosen).toEqual(["Mandag", "Fredag"]);
+  await expect(page.getByRole("button", { name: /^Fredag/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Mandag/ }).click();
+  await expect.poll(chosen).toEqual(["Fredag"]);
+  await expect(page.getByRole("button", { name: /^Mandag/ })).toHaveAttribute("aria-pressed", "false");
+  // The last answer stays until another is pressed: a vote of nothing is no vote.
+  await page.getByRole("button", { name: /^Fredag/ }).click();
+  await expect(page.getByRole("button", { name: /^Fredag/ })).toHaveAttribute("aria-pressed", "true");
+  expect(await chosen()).toEqual(["Fredag"]);
+  await expect(page.getByText("1 har stemt")).toBeVisible();
+});
+
+test("an anonymous poll with several answers is ticked and sent with Stem, since it cannot be changed", async ({ page, loginAs }) => {
+  const { team, anna, bo } = await squad();
+  await db.post.create({
+    data: {
+      teamId: team.id,
+      authorId: anna.id,
+      poll: {
+        create: {
+          teamId: team.id,
+          question: "Hvilke dage kan du?",
+          anonymous: true,
+          multipleChoice: true,
+          options: { create: ["Mandag", "Onsdag", "Fredag"].map((text, position) => ({ text, position })) },
+        },
+      },
+    },
+  });
   await loginAs(bo);
   await page.goto("/oversigt");
   await page.getByRole("checkbox", { name: "Mandag" }).check();
   await page.getByRole("checkbox", { name: "Fredag" }).check();
   // Ticking is not voting.
   await expect(page.getByText("0 har stemt")).toBeVisible();
-  expect(await db.pollVote.count()).toBe(0);
+  expect(await db.pollBallot.count()).toBe(0);
   await page.getByRole("button", { name: "Stem", exact: true }).click();
-  await expect(page.getByText("1 har stemt")).toBeVisible();
-  expect((await db.pollVote.findMany({ include: { option: true }, orderBy: { option: { position: "asc" } } })).map((v) => v.option.text)).toEqual(["Mandag", "Fredag"]);
+  await expect(page.getByText(/1 har stemt/)).toBeVisible();
+  expect((await db.pollOption.findMany({ orderBy: { position: "asc" } })).map((o) => o.anonymousVotes)).toEqual([1, 0, 1]);
 });
 
 test("an answer written \"Titel - forklaring\" shows its title over the explanation, one to a line", async ({ page, loginAs }) => {
@@ -252,16 +287,15 @@ test("an answer written \"Titel - forklaring\" shows its title over the explanat
   await loginAs(bo);
   await page.goto("/oversigt");
 
-  const treasurer = page.getByRole("checkbox", { name: "Bødekasseformand – Hjælp med at give bøder og beslut hvilke bøder vi har" });
+  const treasurer = page.getByRole("button", { name: "Bødekasseformand – Hjælp med at give bøder og beslut hvilke bøder vi har" });
   await expect(treasurer).toBeVisible();
   // The long answers are one to a line, the short ones two side by side.
-  const left = async (name: string) => (await page.getByRole("checkbox", { name, exact: name.length < 10 }).boundingBox())!.x;
+  const left = async (name: string) => (await page.getByRole("button", { name, exact: name.length < 10 }).boundingBox())!.x;
   expect(await left("Kridtbanden – Hjælp et par gange med at kridte op")).toBe(await left("Bødekasseformand – Hjælp med at give bøder og beslut hvilke bøder vi har"));
   expect(await left("Tirsdag")).toBeGreaterThan(await left("Mandag"));
 
-  await treasurer.check();
-  const roleForm = page.locator("form").filter({ has: treasurer });
-  await roleForm.getByRole("button", { name: "Stem", exact: true }).click();
+  // Pressing an answer is the vote.
+  await treasurer.click();
   await expect(page.getByText("1 har stemt")).toBeVisible();
   expect((await db.pollVote.findFirstOrThrow({ include: { option: true } })).option.text).toBe(roles[1]);
 });
