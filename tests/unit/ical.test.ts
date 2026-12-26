@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, dbuLink, kampKlarDetails, normalizeCalendarUrl, parseCalendar, parseIcalDate, unescapeText } from "@/lib/ical";
+import { classify, dbuLink, isPersonalFeed, kampKlarDetails, normalizeCalendarUrl, parseCalendar, parseIcalDate, unescapeText } from "@/lib/ical";
 
 const FEED = [
   "BEGIN:VCALENDAR",
@@ -99,6 +99,10 @@ describe("classify", () => {
     expect(classify({ summary: "Træning", description: null, categories: [] }, "Swingkings").kind).toBe("TRAINING");
   });
 
+  it("calls a training named in one word with its day a training", () => {
+    expect(classify({ summary: "Mandagstræning", description: "Mødetid: 19:00", categories: [] }, "Swingkings").kind).toBe("TRAINING");
+  });
+
   it("calls a training match a match", () => {
     expect(classify({ summary: "Træningskamp mod Vanløse", description: null, categories: [] }, "Swingkings").kind).toBe("MATCH");
   });
@@ -115,6 +119,14 @@ describe("normalizeCalendarUrl", () => {
   it("refuses other schemes and junk", () => {
     expect(normalizeCalendarUrl("ftp://example.dk")).toBeNull();
     expect(normalizeCalendarUrl("not a url")).toBeNull();
+  });
+});
+
+describe("isPersonalFeed", () => {
+  it("knows a person's own KampKlar link from the team's", () => {
+    expect(isPersonalFeed(normalizeCalendarUrl("http://ical.dbu.dk/PersonTeamActivities.ashx?userkey=x&siteid=2")!)).toBe(true);
+    expect(isPersonalFeed(normalizeCalendarUrl("webcal://ical.dbu.dk/TeamActivities.ashx?userkey=x&clubkey=y&teamid=1&siteid=1")!)).toBe(false);
+    expect(isPersonalFeed(new URL("https://example.dk/PersonTeamActivities.ashx"))).toBe(false);
   });
 });
 

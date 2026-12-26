@@ -279,6 +279,9 @@ function fold(text: string) {
 /** "Kamp: ", "Turneringskamp - ", "Pokalkamp: " and the like in front of the teams. */
 const PREFIX = /^(?:[a-zæøå]*kamp|match|træningskamp|aflyst)\s*[:\-–]\s*/i;
 
+/** "Træning", and written together as "Mandagstræning"; a "træningskamp" is a match. */
+const TRAINING = /tr(æ|ae)ning\b/;
+
 /**
  * What kind of activity an entry is, and for a match who it is against and whether it
  * is at home. KampKlar writes a match as "Hjemmehold - Udehold"; which side is ours is
@@ -303,10 +306,10 @@ export function classify(
     if (weAreHome !== weAreAway) {
       return { kind: "MATCH", title, opponent: (weAreHome ? sides[1] : sides[0]).trim(), isHome: weAreHome };
     }
-    if (!/\btr(æ|ae)ning\b/.test(haystack)) return { kind: "MATCH", title, opponent: null, isHome: null };
+    if (!TRAINING.test(haystack)) return { kind: "MATCH", title, opponent: null, isHome: null };
   }
 
-  if (/\btr(æ|ae)ning\b/.test(haystack) && !/\btr(æ|ae)ningskamp\b/.test(haystack)) {
+  if (TRAINING.test(haystack) && !/tr(æ|ae)ningskamp/.test(haystack)) {
     return { kind: "TRAINING", title, opponent: null, isHome: null };
   }
   if (/(kamp|match|turnering|pokal|stævne)/.test(haystack)) {
@@ -324,4 +327,12 @@ export function normalizeCalendarUrl(input: string): URL | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * KampKlar hands out two links: the team's calendar (`TeamActivities.ashx`) and a person's
+ * own (`PersonTeamActivities.ashx`), which lists the same activities without who has signed up.
+ */
+export function isPersonalFeed(url: URL) {
+  return url.hostname.toLowerCase() === "ical.dbu.dk" && /^\/PersonTeamActivities\.ashx$/i.test(url.pathname);
 }

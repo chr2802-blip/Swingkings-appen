@@ -40,6 +40,20 @@ describe("updateTeam", () => {
     });
   });
 
+  it("refuses a person's own KampKlar link, which says nothing of who has signed up, and takes the team's", async () => {
+    const { team, admin } = await makeSquad();
+    const saved = async () => (await prisma.team.findUniqueOrThrow({ where: { id: team.id } })).calendarUrl;
+    await signIn(admin);
+    expect(await updateTeam(undefined, teamForm({ calendarUrl: "http://ical.dbu.dk/PersonTeamActivities.ashx?userkey=x&siteid=2" }))).toEqual({
+      ok: false,
+      error: expect.stringContaining("din egen kalender"),
+    });
+    expect(await saved()).toBeNull();
+    const teams = "ical.dbu.dk/TeamActivities.ashx?userkey=x&clubkey=y&teamid=1&siteid=1";
+    expect(await updateTeam(undefined, teamForm({ calendarUrl: `webcal://${teams}` }))).toEqual({ ok: true });
+    expect(await saved()).toBe(`https://${teams}`);
+  });
+
   it("keeps the box's pay-in link without its query, and what kontingent costs, and clears both", async () => {
     const { team, admin } = await makeSquad();
     const link = "https://qr.mobilepay.dk/box/b865a6da-62a7-4360-a406-b39a192c757e/pay-in";

@@ -15,7 +15,7 @@ import { field, readForm, requiredText, shirtNumber, wholeNumber } from "@/lib/f
 import { generateLinkToken, hashLinkToken, joinPath } from "@/lib/invite-links";
 import { LINK_DAYS, LINK_MAX_USES } from "@/lib/invite-link-options";
 import { discardReplaced, readPhotoChoice, removeStored } from "@/lib/photos";
-import { normalizeCalendarUrl } from "@/lib/ical";
+import { isPersonalFeed, normalizeCalendarUrl } from "@/lib/ical";
 import { normalizeBoxLink } from "@/lib/pay";
 import { THEMES } from "@/lib/theme";
 import { openTask } from "@/lib/tasks";
@@ -61,6 +61,9 @@ export async function updateTeam(_prev: ActionResult, formData: FormData): Promi
   if (form.fields.calendarUrl) {
     const url = normalizeCalendarUrl(form.fields.calendarUrl);
     if (!url) return fail("Kalenderlinket er ikke en gyldig adresse. Kopiér det fra “Eksporter kalender” i KampKlar.");
+    if (isPersonalFeed(url)) {
+      return fail("Det er linket til din egen kalender, og der står ikke, hvem der er tilmeldt. Åbn holdet i KampKlar, og brug holdets “Eksporter kalender”.");
+    }
     calendarUrl = url.toString();
   }
 
