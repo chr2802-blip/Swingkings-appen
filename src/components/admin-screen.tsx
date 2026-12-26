@@ -175,7 +175,7 @@ function FeedbackTab({ feedback }: { feedback: FeedbackRow[] }) {
               {item.errorText && (
                 <details className="mt-2">
                   <summary className="press-text tap-inline cursor-pointer text-xs font-medium text-red-700">Fejlmeddelelse</summary>
-                  <pre className="mt-1 max-h-64 overflow-auto rounded-lg bg-slate-50 p-2 text-xs whitespace-pre-wrap break-words">{item.errorText}</pre>
+                  <pre className="mt-1 max-h-64 select-text overflow-auto rounded-lg bg-slate-50 p-2 text-xs whitespace-pre-wrap break-words">{item.errorText}</pre>
                 </details>
               )}
               {item.userAgent && (

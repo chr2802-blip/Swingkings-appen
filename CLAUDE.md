@@ -240,6 +240,9 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   `press-text` for a word in a line (with `tap-inline` for the 32 px target without moving
   the line), `press-photo` for a picture. `tests/unit/press-feedback.test.ts` reads the
   source; `e2e/tap-targets.spec.ts` measures the demo team's pages and sheets.
+- **On a touch screen words cannot be marked** (`user-select: none` on `body`, `globals.css`):
+  a tap marked them on Android. Fields can, and so can anything with `select-text` or
+  `select-all` — put one on what a person must copy by hand. `e2e/text-selection.spec.ts`.
 - **No Suspense boundaries** (`<Suspense>`, `loading.tsx`): an action that revalidates
   then waits on the boundary and its button can hang ("Stemmer…") on a slow machine. It
   happened twice and failed CI a few runs in ten; `tests/unit/no-suspense.test.ts` refuses it.

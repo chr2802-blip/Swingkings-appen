@@ -38,6 +38,29 @@
   }
 }
 
+/*
+ * A tap on a word marks it on Android (Chrome's touch to search), and a held finger does
+ * on any phone. An app does not do that, so on a touch screen the words are not markable;
+ * with a mouse they are. What is typed in stays so — said outright, since Safari hands the
+ * `none` down to fields — and so does anything carrying `select-text` or `select-all`,
+ * which win over `base`.
+ */
+@layer base {
+  @media (hover: none) and (pointer: coarse) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    input,
+    textarea,
+    [contenteditable="true"] {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  }
+}
+
 html {
   background-color: var(--band);
 }
