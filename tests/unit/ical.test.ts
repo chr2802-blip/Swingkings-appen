@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, dbuLink, kampKlarDetails, normalizeCalendarUrl, parseCalendar, parseIcalDate, unescapeText } from "@/lib/ical";
+import { classify, dbuLink, isPersonalFeed, kampKlarDetails, normalizeCalendarUrl, parseCalendar, parseIcalDate, unescapeText } from "@/lib/ical";
 
 const FEED = [
   "BEGIN:VCALENDAR",
@@ -99,6 +99,10 @@ describe("classify", () => {
     expect(classify({ summary: "Træning", description: null, categories: [] }, "Swingkings").kind).toBe("TRAINING");
   });
 
+  it("calls a training named in one word with its day a training", () => {
+    expect(classify({ summary: "Mandagstræning", description: "Mødetid: 19:00", categories: [] }, "Swingkings").kind).toBe("TRAINING");
+  });
+
   it("calls a training match a match", () => {
     expect(classify({ summary: "Træningskamp mod Vanløse", description: null, categories: [] }, "Swingkings").kind).toBe("MATCH");
   });
@@ -115,6 +119,14 @@ describe("normalizeCalendarUrl", () => {
   it("refuses other schemes and junk", () => {
     expect(normalizeCalendarUrl("ftp://example.dk")).toBeNull();
     expect(normalizeCalendarUrl("not a url")).toBeNull();
+  });
+});
+
+describe("isPersonalFeed", () => {
+  it("knows a person's own KampKlar link from the team's", () => {
+    expect(isPersonalFeed(normalizeCalendarUrl("http://ical.dbu.dk/PersonTeamActivities.ashx?userkey=x&siteid=2")!)).toBe(true);
+    expect(isPersonalFeed(normalizeCalendarUrl("webcal://ical.dbu.dk/TeamActivities.ashx?userkey=x&clubkey=y&teamid=1&siteid=1")!)).toBe(false);
+    expect(isPersonalFeed(new URL("https://example.dk/PersonTeamActivities.ashx"))).toBe(false);
   });
 });
 
@@ -149,6 +161,21 @@ describe("kampKlarDetails", () => {
     });
     expect(details.signups).toEqual({ going: ["Anna Hansen", "Bo Berg", "Carl"], notGoing: ["Dorte", "Eva"] });
     expect(details.note).toBe("Husk bolde");
+  });
+
+  it("reads a training as KampKlar writes it: a coach who also plays is one person, and the meeting time is not part of the place", () => {
+    const details = kampKlarDetails({
+      description:
+        "Mødested: Læssøgadeskolen\nMødetid: 19:00\n\n\nDeltagere:\nAnna Ærø Hansen\nAnna Ærø Hansen\nBo Berg\n\n" +
+        "Aktivitetslink: https://web.dbu.dk/fodboldapp?page=HOActivity&activityId=7394265",
+      url: null,
+    });
+    expect(details).toEqual({
+      link: "https://web.dbu.dk/fodboldapp?page=HOActivity&activityId=7394265",
+      meetingPlace: "Læssøgadeskolen",
+      note: "Mødetid: 19:00",
+      signups: { going: ["Anna Ærø Hansen", "Bo Berg"], notGoing: [] },
+    });
   });
 
   it("ends a list of names at a label it does not know, which goes in the note", () => {

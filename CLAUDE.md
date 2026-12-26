@@ -173,7 +173,8 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   `TaskHandover` rows stay as the task's history ("Historik" on `/opgaver/<id>`); being
   taken off the task withdraws an open request.
 - **KampKlar** is read as the team's iCalendar export (`src/lib/ical.ts`,
-  `src/lib/kampklar.ts`), fetched with `safeFetch`. Rows are matched by UID; hand-made
+  `src/lib/kampklar.ts`), fetched with `safeFetch`. It must be the team's link (`TeamActivities.ashx`); a person's own
+  (`PersonTeamActivities.ashx`) carries no sign-ups and is refused (`isPersonalFeed`). Rows are matched by UID; hand-made
   activities are never touched by the sync. New future MATCH rows get the team's
   `TaskTemplate`s with `autoAdd`, distributed by `src/lib/distribution.ts` (fewest jobs in
   the last year first).
