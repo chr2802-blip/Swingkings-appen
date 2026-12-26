@@ -151,6 +151,21 @@ describe("kampKlarDetails", () => {
     expect(details.note).toBe("Husk bolde");
   });
 
+  it("reads a training as KampKlar writes it: a coach who also plays is one person, and the meeting time is not part of the place", () => {
+    const details = kampKlarDetails({
+      description:
+        "Mødested: Læssøgadeskolen\nMødetid: 19:00\n\n\nDeltagere:\nAnna Ærø Hansen\nAnna Ærø Hansen\nBo Berg\n\n" +
+        "Aktivitetslink: https://web.dbu.dk/fodboldapp?page=HOActivity&activityId=7394265",
+      url: null,
+    });
+    expect(details).toEqual({
+      link: "https://web.dbu.dk/fodboldapp?page=HOActivity&activityId=7394265",
+      meetingPlace: "Læssøgadeskolen",
+      note: "Mødetid: 19:00",
+      signups: { going: ["Anna Ærø Hansen", "Bo Berg"], notGoing: [] },
+    });
+  });
+
   it("ends a list of names at a label it does not know, which goes in the note", () => {
     const details = kampKlarDetails({ description: "Tilmeldte: Anna\nBo\nTil rådighed: Carl\nMødetid: 13:45", url: null });
     expect(details.signups).toEqual({ going: ["Anna", "Bo"], notGoing: [] });

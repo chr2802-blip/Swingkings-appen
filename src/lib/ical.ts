@@ -200,11 +200,13 @@ const SECTIONS: [RegExp, "link" | "place" | "text" | SignupStatus][] = [
 ];
 const LABEL = /^\s*([A-Za-zÆØÅæøå ]{3,20}?)\s*(?:\(\d+\))?\s*:\s*(.*)$/;
 
+/** The names in a list, each once: KampKlar writes somebody who is both coach and player twice. */
 function names(lines: string[]) {
-  return lines
+  const all = lines
     .flatMap((line) => line.split(/[,;]/))
     .map((name) => name.replace(/^\s*(?:[-•*·]|\d+[.)])\s*/, "").trim())
     .filter((name) => name && !/^(ingen|-)$/i.test(name));
+  return [...new Set(all)];
 }
 
 /**
@@ -234,9 +236,10 @@ export function kampKlarDetails(event: Pick<CalendarEvent, "description" | "url"
       sections.set(kind, current);
       if (label[2]!.trim()) current.push(label[2]!.trim());
     } else {
-      // A label we do not know ends a list of names: "Mødetid: 13:45" is not somebody.
-      const inNames = SIGNUP_STATUSES.some((status) => sections.get(status) === current);
-      if (label && inNames && !/^https?$/i.test(label[1]!.trim())) current = rest;
+      // A label we do not know ends a list of names, and the meeting place: "Mødetid: 13:45"
+      // is neither somebody nor somewhere.
+      const ends = current === sections.get("place") || SIGNUP_STATUSES.some((status) => sections.get(status) === current);
+      if (label && ends && !/^https?$/i.test(label[1]!.trim())) current = rest;
       current.push(line);
     }
   }
@@ -251,7 +254,7 @@ export function kampKlarDetails(event: Pick<CalendarEvent, "description" | "url"
     for (const status of SIGNUP_STATUSES) signups[status] = names(sections.get(status) ?? []);
   } else if (event.attendees?.length) {
     signups = { going: [], notGoing: [] };
-    for (const a of event.attendees) if (a.status) signups[a.status].push(a.name);
+    for (const a of event.attendees) if (a.status && !signups[a.status].includes(a.name)) signups[a.status].push(a.name);
   }
 
   return {
