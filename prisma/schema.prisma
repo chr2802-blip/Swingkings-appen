@@ -171,6 +171,7 @@ model Team {
   feedback         Feedback[]
   photos           Photo[]           @relation("PhotoTeam")
   photo            Photo?            @relation("TeamPhoto", fields: [photoId], references: [id], onDelete: SetNull)
+  visits           Visit[]
   postsShared      PostTeam[]
   matchesShared    MatchTeam[]
 
@@ -231,6 +232,7 @@ model User {
   pollVotes        PollVote[]        @relation("PollVoter")
   pollBallots      PollBallot[]      @relation("PollBallot")
   signups          ActivitySignup[]
+  visits           Visit[]
   postComments     PostComment[]
   reactions        Reaction[]
   activityComments ActivityComment[]
@@ -1113,4 +1115,23 @@ model Feedback {
   @@index([createdAt])
   @@index([authorId])
   @@index([teamId])
+}
+
+/**
+ * That somebody had the app open on a team one day — the day and nothing else: no time, no
+ * page, no device. The super admin's "Statistik" counts them (`src/lib/usage.ts`) and never
+ * says who. The daily job deletes those older than `KEEP_VISIT_DAYS`.
+ */
+model Visit {
+  userId String
+  teamId String
+  /// The day on the team's clock, "yyyy-MM-dd".
+  day    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([userId, teamId, day])
+  @@index([teamId])
+  @@index([day])
 }

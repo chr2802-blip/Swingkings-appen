@@ -15,18 +15,20 @@ import { setTeamClubAction } from "@/app/actions/club";
 import { deleteClubLogo, saveClubLogo } from "@/app/actions/club-logos";
 import { deleteFeedback, setFeedbackHandled } from "@/app/actions/feedback";
 import { allFeedback, KIND_LABEL } from "@/lib/feedback";
+import { usageStats } from "@/lib/usage";
+import { UsageTab } from "@/components/usage-tab";
 import { stampLabel } from "@/lib/time";
 
 type Club = { id: string; name: string };
 
 /**
  * The super admin's page, as tabs: the clubs (each opens its own page, where its teams are
- * made), every team on the installation, the clubs' logos, the test team and the feedback
+ * made), every team on the installation, how much the app is used, the clubs' logos, the test team and the feedback
  * sent from "Feedback eller fejl". The "+" makes a
  * club or a team in one. Reads across teams on purpose, so `prisma` directly.
  */
 export async function AdminScreen() {
-  const [clubs, teams, logos, feedback] = await Promise.all([
+  const [clubs, teams, logos, feedback, usage] = await Promise.all([
     allClubs(),
     prisma.team.findMany({
       orderBy: { name: "asc" },
@@ -41,6 +43,7 @@ export async function AdminScreen() {
     }),
     prisma.clubLogo.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     allFeedback(),
+    usageStats(),
   ]);
   const openFeedback = feedback.filter((f) => !f.handledAt).length;
   const clubChoices = clubs.map(({ id, name }) => ({ id, name }));
@@ -100,6 +103,11 @@ export async function AdminScreen() {
                   </ul>
                 </Card>
               ),
+          },
+          {
+            href: "/admin/statistik",
+            title: "Statistik",
+            children: <UsageTab usage={usage} />,
           },
           {
             href: "/admin/logoer",

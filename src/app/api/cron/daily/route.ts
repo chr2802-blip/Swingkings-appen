@@ -4,6 +4,7 @@ import { presentsCronSecret } from "@/lib/cron-secret";
 import { clearOldNotifications, pushNotifications, recordTaskReminders } from "@/lib/notifications";
 import { syncTeamCalendar } from "@/lib/kampklar";
 import { clearOldPushPauses } from "@/lib/grouped-push";
+import { clearOldVisits } from "@/lib/usage";
 import { openTask, taskUrl } from "@/lib/tasks";
 import { deadlineLabel, endOfDayInZone } from "@/lib/time";
 
@@ -20,7 +21,7 @@ const SYNC_BUDGET_MS = 30_000;
  * 1. Reminds each assignee of an open job due by tomorrow evening — once a day at most,
  *    in the notification center and, unless they muted reminders, by push.
  * 2. Forgets the chat and comment push pauses that are long over, and the notifications
- *    older than `KEEP_DAYS`.
+ *    older than `KEEP_DAYS`, and the visits older than `KEEP_VISIT_DAYS`.
  * 3. Reads every team's KampKlar calendar (the one read longest ago first), so a moved or
  *    new match shows up without anybody pressing "Hent fra KampKlar".
  */
@@ -67,6 +68,7 @@ export async function GET(request: Request) {
   }
   await clearOldPushPauses(now);
   await clearOldNotifications(now);
+  await clearOldVisits(now);
   // The reminders are what people notice, so they go first; the calendars use what is left
   // of the time, and a team not reached today is reached tomorrow.
   const started = Date.now();
