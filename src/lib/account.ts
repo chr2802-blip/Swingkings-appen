@@ -153,6 +153,7 @@ export async function anonymizePlayer(userId: string) {
         await tx.pushSubscription.deleteMany({ where: { userId } });
         await tx.pushPause.deleteMany({ where: { userId } });
         await tx.notification.deleteMany({ where: { userId } });
+        await tx.visit.deleteMany({ where: { userId } });
         await tx.taskAssignee.deleteMany({ where: { userId, task: openTask() } });
         await tx.taskHandover.updateMany({
           where: { status: "PENDING", OR: [{ fromId: userId }, { toId: userId }] },

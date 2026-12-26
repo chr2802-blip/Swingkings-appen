@@ -135,7 +135,7 @@ test("the super admin's page and the pages before signing in press in and are at
   await loginAs(root);
   const club = await db.club.create({ data: { name: "Swingkings FC" } });
   await db.team.update({ where: { id: team.id }, data: { clubId: club.id } });
-  const signedIn = await audit(page, ["/admin", "/admin/hold", "/admin/logoer", "/admin/testdata", `/admin/klubber/${club.id}`, `/admin/klubber/${club.id}/admins`, `/admin/klubber/${club.id}/indstillinger`, "/hold/vaelg"]);
+  const signedIn = await audit(page, ["/admin", "/admin/hold", "/admin/statistik", "/admin/logoer", "/admin/testdata", `/admin/klubber/${club.id}`, `/admin/klubber/${club.id}/admins`, `/admin/klubber/${club.id}/indstillinger`, "/hold/vaelg"]);
 
   await context.clearCookies();
   const signedOut = await audit(page, ["/login", "/privatliv", "/hent-appen"]);

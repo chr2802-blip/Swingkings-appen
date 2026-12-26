@@ -77,7 +77,7 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   requires `clubId`, `setTeamClubAction` only moves a team to another, and `deleteClub`
   refuses while the club has teams. The column stays nullable for the test team and teams
   from before clubs, which the Hold tab on /admin shows "Uden klub" and puts in one.
-  /admin's tabs (Klubber, Hold, Klublogoer, Testdata) are `AdminScreen`, a club's
+  /admin's tabs (Klubber, Hold, Statistik, Klublogoer, Testdata) are `AdminScreen`, a club's
   (Hold, Klubadmins, Indstillinger) `ClubAdminScreen`, each drawn by its layout.
   A club admin writes club posts (`createClubPost`) and makes club activities
   (`saveClubActivity`) on `/klub`, each for the teams ticked: a `Post`/`Match`/`Poll` with
@@ -264,6 +264,13 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   `src/lib/caught-error.ts`), the page and the browser; the super admin is told (on the
   first team they are on) and reads, marks handled and deletes it under /admin → Feedback.
   It crosses teams on purpose (`prisma`), and goes with the author's account.
+- **Usage statistics** (`src/lib/usage.ts`, /admin → Statistik, super admin): the only thing
+  stored for them is `Visit`, one row per person per team per day the app was in view, sent
+  by `VisitPing` (app layout, once a day) to `/api/visit`; the server decides the day, and a
+  visiting super admin is not counted. Everything else is counted from the rows already
+  there. It shows totals, **never who** — `/privatliv` promises that. The demo team is left
+  out, and the daily job deletes visits after `KEEP_VISIT_DAYS`. Page views are Vercel
+  Analytics' (`SafeAnalytics`), not kept here.
 - **On a phone the app is only used installed** (PWA, from the home screen). Before the
   first paint `NEEDS_APP_SCRIPT` (`src/lib/install.ts`) marks a phone that is not standalone
   with `data-needs-app` on <html>, and CSS swaps the `(app)` layout's `.app-shell` for

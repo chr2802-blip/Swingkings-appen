@@ -34,6 +34,10 @@ export default function PrivacyPage() {
             <li>Om du har betalt bøder og kontingent i denne sæson.</li>
             <li>Notifikationer til dig, og — hvis du slår dem til — din telefons adresse til push-beskeder.</li>
             <li>
+              Hvilke dage du har åbnet appen — kun dagen, ikke hvornår eller hvad du så. Appens super admin ser kun samlede
+              tal, fx hvor mange der har været inde i dag, og aldrig hvem.
+            </li>
+            <li>
               Feedback og fejl, du sender under +: det du skriver, en evt. fejlmeddelelse, siden du stod på og din browser.
               Kun appens super admin kan se det.
             </li>
@@ -63,7 +67,7 @@ export default function PrivacyPage() {
           <h2 className="mb-1 text-base font-semibold text-slate-900">Hvor længe</h2>
           <p>
             Bøder, udfordringer og afsluttede aktiviteter slettes, når admin starter en ny sæson — kun samlede tal for
-            sæsonen gemmes, aldrig hvem der betalte hvad. Notifikationer slettes efter to måneder. Resten ligger, til det
+            sæsonen gemmes, aldrig hvem der betalte hvad. Notifikationer slettes efter to måneder, og hvilke dage du har åbnet appen efter et år. Resten ligger, til det
             slettes, eller til du sletter din konto.
           </p>
         </section>
