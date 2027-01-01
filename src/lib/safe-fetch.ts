@@ -38,6 +38,8 @@ const BLOCKED_V4: [number, number, number, number, number][] = [
   [192, 0, 0, 0, 24], // IETF protocol assignments
   [192, 168, 0, 0, 16], // private
   [198, 18, 0, 0, 15], // benchmarking
+  [198, 51, 100, 0, 24], // documentation (TEST-NET-2)
+  [203, 0, 113, 0, 24], // documentation (TEST-NET-3)
   [224, 0, 0, 0, 3], // multicast, reserved and broadcast (224.0.0.0 and up)
 ];
 
@@ -98,6 +100,12 @@ function blockedV6(address: string): boolean {
   }
   if (first === 0x64 && groups[1] === 0xff9b && groups.slice(2, 6).every((group) => group === 0)) {
     return blockedV4(embedded);
+  }
+
+  // 6to4 (2002:a.b.c.d::/16) carries its IPv4 address in the second and third groups, and
+  // a relay delivers to it: 2002:7f00:1:: is loopback by another name.
+  if (first === 0x2002) {
+    return blockedV4(`${groups[1]! >> 8}.${groups[1]! & 0xff}.${groups[2]! >> 8}.${groups[2]! & 0xff}`);
   }
 
   if ((first & 0xffc0) === 0xfe80) return true; // link-local, fe80::/10

@@ -22,7 +22,8 @@ npm run db:demo        # demo team for screenshots (mads@demo.swingkings.dk / de
                        # in production: "Opret testhold" / "Slet testhold" on /admin/testdata (super admin)
 ```
 
-In a bare cloud container: `service postgresql start`, set the postgres password, and point
+In a bare cloud container the browser suite uses the container's own Chromium
+(`playwright.config.ts`). For the database: `service postgresql start`, set the postgres password, and point
 `DATABASE_URL`/`DIRECT_URL` at it.
 
 ## Tests gate everything — nothing new without one
@@ -193,6 +194,12 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   a team's last admin while others are on it, and fines owed and not marked paid (on any
   team, left or not). Their own content and pictures go; fines they gave stand with
   `issuedById` null ("Slettet bruger"). `/privatliv` says what is kept — keep it true.
+  An admin deletes a player from the member menu (`deletePlayer` → `anonymizePlayer`), which
+  is the other way round: the row stays as "Slettet spiller <n>" (`User.deletedNumber`) with
+  the fines, posts and messages on it, while memberships, login, picture and push go. The
+  admin must administer every team the player is on; never the super admin, oneself or a
+  team's last admin.
+- **`/api/health`** is for an uptime monitor: no login, `ok` or a 503 with `down`, never why.
 - **Dates go through `src/lib/time.ts`** (Europe/Copenhagen). Tests run with `TZ=UTC`.
 - **Polls** live on a feed post, and what is voted on is written in the post's own words
   (`readPollForm` refuses a poll with none); `Poll.question` is only kept on older polls. Rules are `src/lib/polls.ts`; writing a vote is `castVote`
@@ -282,8 +289,8 @@ one fails by name, and that test runs in the Vercel build. `EXEMPT` there takes 
   `/hent-appen`, `/privatliv` and `/ny-adgangskode` work in a browser; a computer uses the
   whole app in one. Installing is from Safari or Chrome on an iPhone and Chrome on Android: in any
   other browser or app (Messenger, Facebook, Samsung Internet) `rightBrowserFor`
-  says where to go and "Åbn i Safari/Chrome" opens the page there (`openInHref`:
-  `x-safari-https://`, `intent://`), on the gate, /hent-appen, login and invitations.
+  says where to go: on Android "Åbn i Chrome" opens the page there (`openInChromeHref`,
+  `intent://`), on an iPhone the link is copied, on the gate, /hent-appen, login and invitations.
   Inside another app (Messenger, Facebook…) (`mustMoveFrom`)
   login and invitations show no form at all, only the way out (`RightBrowserFirst`), which
   tries once by itself; elsewhere a notice sits above the form. On a phone, "Fortsæt uden

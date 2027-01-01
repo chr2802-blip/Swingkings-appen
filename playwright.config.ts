@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { config as loadEnv } from "dotenv";
 import { defineConfig, devices } from "@playwright/test";
@@ -5,6 +6,11 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET, E2E_PORT, E2E_URL, e2eDatabaseUrl } f
 
 loadEnv({ path: path.join(__dirname, ".env"), quiet: true });
 const databaseUrl = e2eDatabaseUrl();
+
+// A cloud container brings its own Chromium, rarely the revision this Playwright asks for, and
+// cannot download another. Anywhere else Playwright's own is used.
+const CLOUD_CHROMIUM = "/opt/pw-browsers/chromium";
+const executablePath = process.env.CLAUDE_CODE_REMOTE === "true" && existsSync(CLOUD_CHROMIUM) ? CLOUD_CHROMIUM : undefined;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -25,6 +31,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
+    launchOptions: { executablePath },
   },
   projects: [{ name: "chromium", use: { ...devices["Pixel 7"], browserName: "chromium" } }],
   // Served as production does, from the build `npm run e2e` makes first.

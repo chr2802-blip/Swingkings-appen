@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { deleteFeedback, sendFeedback, setFeedbackHandled } from "@/app/actions/feedback";
 import { deleteMyAccount } from "@/app/actions/profile";
-import { allFeedback, openFeedbackCount } from "@/lib/feedback";
+import { allFeedback } from "@/lib/feedback";
 import { TEST_PASSWORD, formData, joinTeam, makeSquad, makeTeam, makeUser, signIn, signOut } from "../helpers/factories";
 import { headerStore } from "../helpers/next-mocks";
 import { expectRedirect, expectRedirectToLogin } from "../helpers/expect";
@@ -136,10 +136,10 @@ describe("the super admin's list", () => {
     const listed = await allFeedback();
     expect(listed.map((f) => f.message)).toEqual(["Først", "Sidst"]);
     expect(listed[0]).toMatchObject({ author: { name: "Anna" }, team: { name: "Swingkings" } });
-    expect(await openFeedbackCount()).toBe(1);
+    expect(await prisma.feedback.count({ where: { handledAt: null } })).toBe(1);
 
     expect(await setFeedbackHandled(undefined, formData({ id: listed[1]!.id, handled: "false" }))).toEqual({ ok: true, note: "Åbnet igen." });
-    expect(await openFeedbackCount()).toBe(2);
+    expect(await prisma.feedback.count({ where: { handledAt: null } })).toBe(2);
     expect(await setFeedbackHandled(undefined, formData({ id: "nope", handled: "true" }))).toEqual({ ok: false, error: "Den findes ikke længere." });
 
     await deleteFeedback(undefined, formData({ id: first.id }));

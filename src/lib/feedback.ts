@@ -90,8 +90,3 @@ export function allFeedback() {
     },
   });
 }
-
-/** How many wait on the super admin. */
-export function openFeedbackCount() {
-  return prisma.feedback.count({ where: { handledAt: null } });
-}

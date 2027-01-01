@@ -13,7 +13,7 @@ import { teamRoster } from "@/lib/roster";
 import { mentionedIds } from "@/lib/mentions";
 import { notify } from "@/lib/notifications";
 import { activityName } from "@/lib/activity";
-import { checkRateLimit, recordAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 
 const MAX_ACTIVITY_COMMENT = 1000;
 
@@ -58,9 +58,8 @@ export async function addActivityComment(_prev: ActionResult, formData: FormData
   const thread = replyTo?.parent ?? replyTo;
 
   // The same limit as the chat: a comment pushes to the whole team.
-  const limit = await checkRateLimit("chat", user.id);
+  const limit = await takeAttempt("chat", user.id);
   if (!limit.allowed) return fail("Du skriver meget hurtigt. Vent lidt.");
-  await recordAttempt("chat", user.id);
 
   // Filed under the commenter's team: on a club activity, the team they wrote from.
   await teamDb(user.teamId).activityComment.create({

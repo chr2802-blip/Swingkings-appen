@@ -14,7 +14,7 @@ import { field, MAX_MESSAGE, optionalText, readForm, requiredText } from "@/lib/
 import { deadlineOn } from "@/lib/time";
 import { createDistributedTasks, isTaskOpen, taskUrl } from "@/lib/tasks";
 import { notify } from "@/lib/notifications";
-import { checkRateLimit, recordAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { announce } from "@/lib/realtime";
 import { CHAT_POSTED } from "@/lib/realtime-topic";
 import { notifyChatLater } from "@/lib/grouped-push";
@@ -260,7 +260,7 @@ export async function askInChat(_prev: ActionResult, formData: FormData): Promis
   const place = await ownPlace(user, form.fields.id);
   if (place.error) return fail(place.error);
   const { task } = place;
-  const limit = await checkRateLimit("chat", user.id);
+  const limit = await takeAttempt("chat", user.id);
   if (!limit.allowed) return fail("Du sender meget hurtigt. Vent lidt.");
 
   const note = form.fields.note;
@@ -275,7 +275,6 @@ export async function askInChat(_prev: ActionResult, formData: FormData): Promis
     if (alreadyAsking(error)) return fail(ALREADY_ASKING);
     throw error;
   }
-  await recordAttempt("chat", user.id);
   announce(user.teamId, CHAT_POSTED);
   notifyChatLater(user.teamId, user.teamName, user.id);
   revalidatePath("/chat");

@@ -688,6 +688,7 @@ model Poll {
   votes   PollVote[]
   ballots PollBallot[]
 
+  @@index([clubId])
   @@index([teamId, createdAt])
   @@index([matchId])
 }

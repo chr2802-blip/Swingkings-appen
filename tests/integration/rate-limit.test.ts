@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { attemptWindowMs, attemptsAllowed, checkRateLimit, clearAttempts, recordAttempt, takeAttempt } from "@/lib/rate-limit";
+import { sendChatMessage } from "@/app/actions/social";
+import { formData, makeSquad, signIn } from "../helpers/factories";
 import { headerStore } from "../helpers/next-mocks";
 
 describe("rate limits", () => {
@@ -29,6 +31,15 @@ describe("rate limits", () => {
     expect((await checkRateLimit("account", "anna@test.dk")).allowed).toBe(false);
     expect((await checkRateLimit("login", "anna@test.dk")).allowed).toBe(true);
     expect((await checkRateLimit("account", "bo@test.dk")).allowed).toBe(true);
+  });
+
+  it("hold a burst of chat messages to the limit, each counted before it is sent", async () => {
+    const { team, anna: player } = await makeSquad();
+    await signIn(player);
+    for (let i = 0; i < attemptsAllowed("chat") - 2; i++) await recordAttempt("chat", player.id);
+    const burst = await Promise.all(Array.from({ length: 6 }, (_, i) => sendChatMessage(undefined, formData({ body: `Hej ${i}` }))));
+    expect(burst.filter((r) => r?.ok).length).toBeLessThanOrEqual(2);
+    expect(await prisma.chatMessage.count({ where: { teamId: team.id } })).toBeLessThanOrEqual(2);
   });
 
   it("count before they answer when limiting how much is made, so a burst cannot slip under", async () => {

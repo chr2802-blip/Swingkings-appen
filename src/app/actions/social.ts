@@ -15,7 +15,7 @@ import { teamRoster } from "@/lib/roster";
 import { castVote } from "@/lib/voting";
 import { MAX_POST_PHOTOS, isOpen, planPollAnswers } from "@/lib/polls";
 import { readPollForm } from "@/lib/poll-form";
-import { checkRateLimit, recordAttempt } from "@/lib/rate-limit";
+import { takeAttempt } from "@/lib/rate-limit";
 import { announce } from "@/lib/realtime";
 import { CHAT_POSTED, FEED_CHANGED } from "@/lib/realtime-topic";
 import { notify, recordComment } from "@/lib/notifications";
@@ -40,9 +40,8 @@ export async function sendChatMessage(_prev: ActionResult, formData: FormData): 
     return fail("Beskeden, du svarer på, findes ikke længere.");
   }
 
-  const limit = await checkRateLimit("chat", user.id);
+  const limit = await takeAttempt("chat", user.id);
   if (!limit.allowed) return fail("Du sender meget hurtigt. Vent lidt.");
-  await recordAttempt("chat", user.id);
 
   await teamDb(user.teamId).chatMessage.create({
     data: {

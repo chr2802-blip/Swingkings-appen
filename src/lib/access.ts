@@ -73,8 +73,6 @@ export function assertFineManager(user: SessionUser, teamId: string) {
   if (!canManageFines(user, teamId)) throw new NotAllowedError();
 }
 
-export const CLUB_ADMIN_LABEL = "Klubadmin";
-
 export const ROLE_LABEL: Record<MemberRole, string> = {
   ADMIN: "Admin",
   TREASURER: "Bødekasseformand",
